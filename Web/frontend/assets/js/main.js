@@ -31,6 +31,7 @@ import { createIdle } from './idle.js';
 import { createTutorial } from './tutorial.js';
 import { createFightPad } from './fightpad.js';
 import { openMemory, openCpr } from './minigames.js';
+import { openAdminGate } from './admin_os.js';
 let idle = null, tut = null;
 
 const app = $('#app');
@@ -43,7 +44,7 @@ const els = {};
 const params = new URLSearchParams(location.search);
 // test aid: ?timerloop drives frames with timers (for automated checks in a hidden browser tab, where rAF does not run)
 if (params.has('timerloop')) window.requestAnimationFrame = (cb) => setTimeout(() => cb(performance.now()), 16);
-const ISLANDS = ['review', 'dock', 'light', 'beach', 'airport', 'festival', 'forest', 'farm', 'cape', 'cove', 'maker', 'prison', 'marina', 'ember', 'lotus'];
+const ISLANDS = ['review', 'adminhq', 'dock', 'light', 'beach', 'airport', 'festival', 'forest', 'farm', 'cape', 'cove', 'maker', 'prison', 'marina', 'ember', 'lotus'];
 // position goals on the new islands (hot springs, hedge maze centre)
 setInterval(() => { if (!W || W.mode !== 'walk') return; const ex = W.gen?.extra || {}, p = W.playerPos(); for (const [qid, s] of [['springs', ex.springs], ['maze', ex.mazeCenter]]) if (s && Math.hypot(p.x - s.x, p.z - s.z) < s.r && P.qs(qid).state === 'active') { P.progress(qid); paintQuests(); } }, 500);
 const coarse = () => matchMedia('(pointer: coarse)').matches;
@@ -188,7 +189,10 @@ function buildShell() {
   els.touch = buildTouch();
   const readyToBuild = !!(me.eligibility?.connected || me.rooms?.length);
   els.hud = h('div', { class: 'hud' },
-    h('div', { class: 'hud-tl' }, h('a', { class: 'pill logo', href: '/?skip=1', title: 'Vibe Tribe' }, h('span', { class: 'gem' }, '◆'), pixelCanvas('VIBE TRIBE', 3, { color: '#1F2630', shadow: null })), els.modeSeg),
+    h('div', { class: 'hud-tl' },
+      h('a', { class: 'pill logo', href: '/?skip=1', title: 'Vibe Tribe' }, h('span', { class: 'gem' }, '◆'), pixelCanvas('VIBE TRIBE', 3, { color: '#1F2630', shadow: null })),
+      els.modeSeg,
+      h('button', { type: 'button', class: 'pill dark', id: 'adminHudBtn', title: 'Admin Command OS (Admin username + password required)', onclick: () => openAdminGate({ me, onMeUpdate: (nextMe) => { me = nextMe; }, W, data, setModeUi, travel, setNight }) }, '🛡️ Admin')),
     h('div', { class: 'hud-tr' }, els.coins, h('a', { class: 'pill lime hide-md', href: readyToBuild ? '/builder' : '/account', title: readyToBuild ? 'Open the 3D Room Builder' : 'Join, pay the simulated $10 permit, build your room' }, me.rooms?.length ? '✦ Edit my room' : readyToBuild ? '✦ Room Builder' : '+ Open a room'), acct, els.clock, h('div', { style: 'position:relative' }, els.menuBtn, els.menu)),
     h('nav', { class: 'rail', 'aria-label': 'Quick actions' }, els.mute, els.sun, els.phone, els.emoteBtn, els.bizBtn, els.home, els.mapBtn, els.streamBtn),
     els.emotes, els.quests, els.district, els.prompts, els.mapctl, els.mapTip, els.card, els.debug, els.touch, els.banner, els.where, els.mini,
@@ -622,6 +626,9 @@ function onItem(it) {
       return;
     }
     case 'trivia': return triviaRound();
+    case 'admin_os':
+    case 'pc_station':
+      return openAdminGate({ me, onMeUpdate: (nextMe) => { me = nextMe; }, W, data, setModeUi, travel, setNight });
     default: if (item?.label) toast(item.label);
   }
 }
@@ -758,6 +765,7 @@ const CIVIC_INFO = {
   hospital: { icon: '🏥', type: 'Medical Clinic & ER', desc: 'Island hospital staffed by Dr. Maya with medical bays, ambulance, and CPR training minigame.' },
   prison: { icon: '🔒', type: 'Ironrock Correctional Facility', desc: 'Island prison featuring Cellblock A, security roster desk, mess hall, and yard.' },
   review: { icon: '⚖️', type: 'Vibe Review Hall & Jury', desc: 'Where submitted member studios are reviewed before joining the public plaza.' },
+  adminhq: { icon: '🛡️', type: 'Admin Command HQ · Central Control Room', desc: 'Command & Jury island! Features giant animated telemetry walls, PC workstations, holographic map & Windows Admin OS.' },
   lighthouse: { icon: '🚨', type: 'Coastal Lighthouse', desc: 'Historic sea beacon with spiral stairs leading up to a panoramic viewing gallery.' },
   terminal: { icon: '⛴️', type: 'Harbour Ferry Terminal', desc: 'Waterfront passenger terminal for ferry routes connecting the archipelago islands.' },
   skyport: { icon: '✈️', type: 'Tribe Skyport Terminal', desc: 'Passenger departure lounge beside the runway for scenic propeller flights.' },

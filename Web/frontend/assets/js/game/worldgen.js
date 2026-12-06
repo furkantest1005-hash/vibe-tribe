@@ -20,6 +20,7 @@ export const WATER_Y = -0.8;
 export const LANDS = [
   { id: 'main', x: 0, z: 0, hx: HALF, hz: HALF, r: 18, name: 'VIBE TRIBE CITY' },
   { id: 'review', x: 0, z: -112, hx: 22, hz: 22, r: 22, name: 'REVIEW HALL', sub: 'WHERE NEW ROOMS GET THEIR KEYS' },
+  { id: 'adminhq', x: 0, z: -184, hx: 28, hz: 24, r: 20, name: 'ADMIN COMMAND ISLE', sub: 'TOMMY & JUDGE OPS · WINDOWS CONTROL CENTER' },
   { id: 'dock', x: 114, z: 0, hx: 24, hz: 24, r: 14, name: 'HARBOUR', sub: 'FERRIES OUT, ROCKETS UP' },
   { id: 'light', x: -104, z: 32, hx: 18, hz: 18, r: 18, name: 'LIGHTHOUSE POINT', sub: 'CLIMB TO THE LAMP' },
   { id: 'beach', x: 0, z: 166, hx: 52, hz: 24, r: 20, sand: true, name: 'SUNSET BEACH', sub: 'SAND, SURF AND SLOW AFTERNOONS' },
@@ -37,6 +38,7 @@ export const LANDS = [
 ];
 export const BRIDGES = [
   { a: [0, -65], b: [0, -90.2], to: 'review', w: 3.2, rise: 1.1 },
+  { a: [0, -133.8], b: [0, -160.2], to: 'adminhq', w: 4.2, rise: 1.6, name: 'COMMAND BRIDGE' },
   { a: [65, 0], b: [90.2, 0], to: 'dock', w: 3.2, rise: 1.1 },
   { a: [-65, 32], b: [-86.2, 32], to: 'light', w: 3.2, rise: 1.1 },
   { a: [137.8, 12], b: [230.2, 42], to: 'airport', w: 5, rise: 3.2, name: 'SKYPORT CAUSEWAY' },
@@ -382,6 +384,36 @@ export function generate(world) {
     addBox(x - 8, z - 10, x + 8, z - 0.3); addPlat(x - 8, z - 10, x + 8, z - 0.3, 0.6); addC(x, z + 6, 2.1); addC(x - 9, z + 4, 0.6); addC(x + 9, z + 4, 0.6);
     labels.push({ id: 'review', text: 'REVIEW HALL', x, y: 14, z: z - 3 });
   }
+  { // Admin Command Isle (north of Review Hall)
+    const ax = 0, az = -184, ag = new THREE.Group();
+    ag.add(mesh(G.cyl(17, 17, 0.12, 40), '#243044', 0, 0.06, 0, { noOutline: true, noShadow: true }));
+    ag.add(boxB(20, 0.6, 13, '#3A465C', 0, 0, -4), boxB(18, 7.2, 11, '#1E2738', 0, 0.6, -4.5));
+    // Glowing cyan architectural ribs & upper glass command deck
+    ag.add(boxB(18.6, 0.25, 11.6, '#5CE1E6', 0, 7.8, -4.5));
+    ag.add(boxB(14, 3.2, 8, '#29364E', 0, 8.0, -5), mesh(G.box(13.2, 2.4, 8.1), M('#5CE1E6', { emissive: '#38B6FF', emissiveIntensity: 0.35 }), 0, 9.4, -5, { noOutline: true }));
+    // Twin glowing front security screens & arched command portal door
+    for (const sx of [-5.2, 5.2]) {
+      ag.add(boxB(3.8, 2.4, 0.2, '#10151D', sx, 2.2, 1.15), mesh(G.box(3.4, 2.0, 0.06), M('#5CE1E6', { emissive: '#5CE1E6', emissiveIntensity: 0.75 }), sx, 3.4, 1.25, { noOutline: true }));
+    }
+    ag.add(boxB(3.2, 3.6, 0.25, '#5CE1E6', 0, 0.6, 1.05), mesh(G.box(2.6, 3.1, 0.3), M('#101824', { emissive: '#2B5B84', emissiveIntensity: 0.5 }), 0, 2.2, 1.06, { noOutline: true }));
+    // Command rooftop dish & blinking beacon
+    ag.add(cyl(0.18, 0.24, 3.4, '#8A939C', 0, 11.2, -5, { seg: 8 }));
+    const ab = mesh(G.sph(0.36, 0), M('#5CE1E6', { emissive: '#5CE1E6', emissiveIntensity: 1.2 }), 0, 14.8, -5, { noOutline: true }); ab.userData.dynamic = true; ab.userData.blink = true; ag.add(ab);
+    const anb = nameBoard('ADMIN COMMAND HQ', { bg: '#10151D', fg: '#5CE1E6', accent: '#F2C06B', w: 9.2, h: 1.5 }); anb.position.set(0, 6.4, 1.28); ag.add(anb);
+    for (const s of [-1, 1]) {
+      ag.add(P.lamp().translateX(s * 6).translateZ(5.5));
+      ag.add(T.palm(0.45).translateX(s * 12.5).translateZ(2));
+      ag.add(P.bench(0).translateX(s * 8).translateZ(8).rotateY(Math.PI));
+      seats.push({ x: ax + s * 8, z: az + 7.88, ry: Math.PI, y: 0 });
+    }
+    ag.position.set(ax, 0, az); root.add(ag);
+    addBox(ax - 9.5, az - 10.5, ax + 9.5, az + 1.1); addPlat(ax - 10, az - 10.5, ax + 10, az + 2.5, 0.6);
+    doors.push({ id: 'adminhq-door', kind: 'adminhq', name: 'ADMIN COMMAND HQ', x: ax, z: az + 2.4, ry: 0, accent: '#5CE1E6', y: 0.6, interactR: 3.4 });
+    stations.push({ id: 'portal-adminhq', type: 'portal', name: 'ADMIN COMMAND ISLE', x: ax, z: az + 13.5, face: 0, accent: '#5CE1E6' });
+    npcs.push({ id: 'admin-guard', role: 'mayor', name: 'COMMANDER TOMMY', x: ax + 3.4, z: az + 3.4, y: 0.6, ry: -0.4, mode: 'stand' });
+    addC(ax + 3.4, az + 3.4, 0.45);
+    labels.push({ id: 'adminhq', text: 'ADMIN COMMAND HQ', x: ax, y: 16, z: az - 4 });
+  }
   { // Harbour: piers, crane, containers, a launch pad
     const { x, z } = islets.dock, g = new THREE.Group();
     g.add(mesh(G.box(36, 0.08, 20), '#C9C3B5', 0, 0.05, 0, { noOutline: true, noShadow: true }));
@@ -441,6 +473,7 @@ export function generate(world) {
       if (gx >= MIN && gx <= MAX && gy >= MIN && gy <= MAX && Math.abs(x - (gx * CELL - 8)) <= LOT / 2 && Math.abs(z - (gy * CELL - 8)) <= LOT / 2 && (rooms.has(`${gx},${gy}`) || civicAt.has(`${gx},${gy}`))) best = Math.max(best ?? -9, 0.1);
     }
     if (Math.hypot(x - islets.review.x, z - islets.review.z) <= 12) best = Math.max(best ?? -9, 0.09);
+    if (Math.hypot(x - 0, z - (-184)) <= 17) best = Math.max(best ?? -9, 0.12);
     if (Math.abs(x - islets.dock.x) <= 18 && Math.abs(z - islets.dock.z) <= 10) best = Math.max(best ?? -9, 0.09);
     for (const b of BRIDGES) { const h = onBridge(b, x, z); if (h != null) best = Math.max(best ?? -9, h); }
     if (Math.abs(x) <= PIER.w / 2 - 0.2 && z >= PIER.z0 - 1 && z <= PIER.z1 + 0.5) best = Math.max(best ?? -9, 0.19);

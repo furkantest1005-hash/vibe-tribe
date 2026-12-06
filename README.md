@@ -34,38 +34,47 @@ YipLabs.be, Vestige) and writes the local test accounts to `Backend/data/test-ac
 | Command (in `Backend/`) | What it does |
 | --- | --- |
 | `npm start` | Start the server (port `8787`, health check at `/healthz`) |
-| `npm test` | 14 end-to-end tests over real HTTP against a fresh temporary database |
+| `npm test` | 15 end-to-end tests over real HTTP against a fresh temporary database |
 | `npm run reset` | Delete and re-create the local database |
 
-Useful URLs: `/` (intro), `/?skip=1` (straight into the world), `/?skip=1&debug` (FPS and draw-call overlay),
-`/account` (membership, payment, agent connection, build routes), `/builder` (web room builder),
-`/admin` (review queue), `/vibe/p/tommyyipxyz` (a shared profile link).
+Useful URLs: `/` (cinematic intro → 3D world), `/?skip=1` (straight into the world), `/?skip=1&debug` (FPS & stats overlay),
+`/account` (membership, $10 simulation, agent connection & 40 MCP tools), `/builder` (detailed 3D interior & exterior room builder),
+`/admin` (full review queue & world control), `/vibe/p/tommyyipxyz` (shared profile link).
 
-## Judge access
+## Admin & Judge Access (Tommy / Organizers — Brief p. 4, 9, 20)
 
-The seed creates these accounts (passwords are random per install and listed in `Backend/data/test-accounts.json`;
-set `VT_PW_<USERNAME>` before the first start to choose them, e.g. `VT_PW_TOMMY`):
+Per the Challenge Brief, the database seeds admin & judge accounts on first start (`Backend/src/seed.mjs`):
 
-| Username | Role | State |
-| --- | --- | --- |
-| `admin` | admin | member, paid |
-| `tommy` | admin | member, paid |
-| `judge1`, `judge2` | member | member, paid: ready to connect an agent |
-| `newmember` | member | not yet a member: walk through join + $10 payment |
+* **Local setup:** Random per-install credentials are written to `Backend/data/test-accounts.json` (or set via `VT_PW_ADMIN`, `VT_PW_TOMMY`, `VT_PW_JUDGE1`, `VT_PW_JUDGE2`).
+* **Live Breezedeploy Demo (`https://vibetribe-islands.apps.breezedeploy.dev/`):**
 
-## The four checks (brief p.6 and p.20)
+| Username | Role | Password (Live Demo) | State |
+| --- | --- | --- | --- |
+| `tommy` | `admin` | `TommyAdmin2026!` | member, $10 paid, full Admin OS & `/admin` access |
+| `admin` | `admin` | `VibeAdmin2026!` | member, $10 paid, full Admin OS & `/admin` access |
+| `judge1` | `member` | `JudgeOne2026!` | member, $10 paid, ready to connect MCP / API key |
+| `judge2` | `member` | `JudgeTwo2026!` | member, $10 paid, ready to connect MCP / API key |
+| `newmember` | `member` | *(see `test-accounts.json` locally)* | test full join + $10 simulated checkout flow |
 
-All three build routes unlock only after a real, authenticated agent call. Each creates a private draft.
+### How Tommy & Admins Control Everything (In-Game + Web)
 
-1. **MCP:** on `/account`, copy the server URL (`https://<host>/mcp`) into your agent, e.g.
-   `claude mcp add --transport http vibetribe https://<host>/mcp`. A browser tab opens to link the account (OAuth).
-   Then ask the agent: "Build my Vibe Tribe room."
-2. **API key:** create a key on `/account` and have the agent send room data with
-   `Authorization: Bearer vt_key_…` (the template and art guidelines are served to the agent).
-3. **PDF download:** "Download room brief (PDF)" on `/account`.
-4. **Transparent PNG upload:** drop the 1024 × 1024 (or 2048 × 2048) PNG with alpha (≤ 4 MB) on `/account`.
+1. **Top-left `🛡️ Admin` Button (Password-Protected):** Right in the top-left HUD bar of the 3D world (`/`), click **`🛡️ Admin`**. You can only enter with an admin username & password (`tommy` / `admin`).
+2. **Admin Command Isle & Animated 3D Control Room:** Travel or walk north past Review Hall across Command Bridge to **`ADMIN COMMAND ISLE`** (`ADMIN COMMAND HQ`). Step inside the large **3D Command Room** featuring live-updating animated wall & PC monitors, sit-able ergonomic chairs, hologram island map, and press **`F`** (or click the main console) to launch the **Integrated Windows Admin OS** directly inside the 3D game.
+3. **Full World & Room Controls inside Admin OS / `/admin`:**
+   - **Review Queue & All Rooms:** Inspect submitted room drafts in 3D, **Approve & Place on Map** onto any free edge cell, **Reject** with notes, teleport to any room, or adjust vote baselines (`+1 Floor` per 10 votes).
+   - **World & Atmosphere:** Switch global time (`Auto`, `Day`, `Sunset`, `Night`), launch celebratory **Fireworks**, broadcast global world banner announcements, or jump directly to `ADMIN COMMAND HQ`.
+   - **Live Props & NPCs:** Spawn/delete persistent 3D world props & talking NPCs live into the city.
 
-Then sign in as `admin` or `tommy`, open `/admin`, and approve or reject the draft. Approved rooms appear on the map.
+## The Four Checks + 40 MCP Tools (Brief p. 6 & p. 20)
+
+All three build routes unlock only after a real, authenticated agent call. Each creates a private draft (owners immediately see a private preview badge on their map, while visitors only see admin-approved rooms):
+
+1. **MCP (`/mcp`, 40 tools automatically available):** On `/account`, copy the server URL (`https://<host>/mcp`) into Claude Code (`claude mcp add --transport http vibetribe https://<host>/mcp`), Codex, or Gemini CLI. Links via OAuth 2.1 (DCR + PKCE) **or** `Authorization: Bearer vt_key_...`. Connected AIs automatically receive **40 tools** (`tools/list`) to build & edit 12×12 room interiors, design building **exteriors** (`customize_building_exterior`), place props/NPCs/events in districts (`place_world_prop`, `spawn_world_npc`, `update_city_district`), control weather/time, and publish rooms. View all 40 tools live at `/api/mcp/tools` or on `/account`.
+2. **API key (`/api/v1/*`):** Create a key on `/account` and call `/api/v1/me`, `/api/v1/rooms`, `/api/v1/rooms/:ref/submit` with `Authorization: Bearer vt_key_...`.
+3. **PDF download:** `GET /api/v1/brief.pdf` (button on `/account`, unlocked after first agent call).
+4. **Transparent PNG upload:** `POST /api/png/upload` — 1024×1024 (or 2048×2048) RGBA PNG with 32 px clear margins & isometric floor diamond alignment.
+
+Then sign in as **`tommy`** or **`admin`** (via top-left `🛡️ Admin` or `/admin`) and approve the draft so it goes live for all visitors!
 
 ## Deploy
 

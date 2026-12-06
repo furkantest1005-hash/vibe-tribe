@@ -1298,6 +1298,7 @@ export function createWorld(container, opts = {}) {
         npcs.push({ id: n.id, name: n.name, job: n.role, customLine: n.line, char: ch, y: gy, vx: 0, vz: 0, tx: n.x, tz: n.z, wait: 2, baseRy: 0, sp: 1.2, ph: 0, mode: 'stand' });
       }
     },
+    fireworks: fx,
     stats() { const i = renderer.info.render; return { fps, calls: i.calls, tris: i.triangles, quality, hour: hourNow().toFixed(1), npcs: npcs.filter(n => n.char.root.visible).length, res: Math.round(resScale * 100) + '%' }; },
     dispose() { cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('keydown', onKeyDown); removeEventListener('keyup', onKeyUp); removeEventListener('blur', onBlur); renderer.dispose(); renderer.forceContextLoss(); container.replaceChildren(); },
   };

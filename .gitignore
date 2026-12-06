@@ -13,5 +13,3 @@ DerivedDataCache/
 Art/Reference/video-frames/c/
 # local deploy notes with generated passwords: never commit
 *.local.md
-
-HANDOFF_PROMPT.md

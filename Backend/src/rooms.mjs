@@ -239,6 +239,24 @@ export function freeAttachCells(db) {
 }
 
 // ---- admin -----------------------------------------------------------------
+export function adminAllRooms(db) {
+  const rows = db.prepare(`SELECT r.id AS room_id, r.approved_version_id, b.slug, b.name, b.is_seed, u.username AS owner, u.display_name AS owner_name, l.gx, l.gy
+    FROM rooms r JOIN businesses b ON b.id = r.business_id LEFT JOIN users u ON u.id = b.owner_id LEFT JOIN world_locations l ON l.id = r.location_id
+    ORDER BY r.id DESC`).all();
+  return rows.map(r => {
+    const latest = db.prepare('SELECT id, number, status, source, updated_at, content_json FROM room_versions WHERE room_id = ? ORDER BY number DESC LIMIT 1').get(r.room_id);
+    const c = latest ? JSON.parse(latest.content_json) : {};
+    return {
+      room_id: r.room_id, slug: r.slug, name: r.name, owner: r.owner || 'seed', owner_name: r.owner_name || 'Seeded',
+      sample: !!r.is_seed, approved_version_id: r.approved_version_id, public: !!r.approved_version_id,
+      location: r.gx != null ? { gx: r.gx, gy: r.gy } : null,
+      latest_version_id: latest?.id || null, latest_number: latest?.number || null, latest_status: latest?.status || null,
+      category: c.profile?.category || 'Room', style: c.room?.exterior?.style || 'auto',
+      votes: voteSummary(db, r.room_id, null),
+    };
+  });
+}
+
 export function reviewQueue(db) {
   return db.prepare(`SELECT v.id AS version_id, v.number, v.status, v.source, v.submitted_at, v.content_json, r.id AS room_id, r.approved_version_id, b.slug, b.name, u.username AS owner, u.display_name AS owner_name
     FROM room_versions v JOIN rooms r ON r.id = v.room_id JOIN businesses b ON b.id = r.business_id LEFT JOIN users u ON u.id = b.owner_id

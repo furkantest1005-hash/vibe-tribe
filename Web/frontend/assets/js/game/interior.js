@@ -80,15 +80,15 @@ export function buildInterior(spec) {
   const kind = spec.kind, accent = spec.accent || '#7EE04A';
   const scene = new THREE.Scene();
   const root = new THREE.Group(); scene.add(root);
-  const colliders = [], plats = [], items = [], npcs = [], seats = [], dyn = { flames: [], screens: [], spin: [] };
+  const colliders = [], plats = [], items = [], npcs = [], seats = [], dyn = { flames: [], screens: [], animScreens: [], spin: [] };
   const box = (x0, z0, x1, z1, top) => colliders.push({ x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1), top });
   const put = (o, x, z, ry = 0, y = 0, col = null) => { o.position.set(x, y, z); o.rotation.y = ry; root.add(o); if (col) box(x - col[0] / 2, z - col[1] / 2, x + col[0] / 2, z + col[1] / 2, col[2]); return o; };
   const item = (type, x, z, label, extra = {}) => items.push({ type, x, z, r: extra.r || 1.6, label, ...extra });
   const npc = (role, name, x, z, ry, line, extra = {}) => npcs.push({ role, name, x, z, ry, line, ...extra });
   let W = 12, D = 12, wallC = '#F4EFE4', floorC = '#E6D8BE', floorPat = 'planks', H = 4, round = false;
-  const SIZES = { mart: [16, 12], cafe: [12, 10], cinema: [16, 14], library: [14, 12], arcade: [12, 10], townhall: [16, 12], bakery: [10, 8], post: [10, 8], hotel: [16, 12], surf: [10, 8], gym: [12, 10], terminal: [14, 10], skyport: [16, 12], hangar: [22, 16], review: [14, 12], lighthouse: [10, 10], cottage: [10, 8], farmhouse: [12, 10], cabin: [10, 8], barn: [16, 12], member: [12, 12], rocket: [12, 10], mission: [16, 12], petshop: [12, 10], dive: [10, 8], hostel: [14, 10], workshop: [14, 10], diner: [12, 10], police: [16, 12], hospital: [16, 14], prison: [22, 16], yachtclub: [14, 12] };
+  const SIZES = { mart: [16, 12], cafe: [12, 10], cinema: [16, 14], library: [14, 12], arcade: [12, 10], townhall: [16, 12], bakery: [10, 8], post: [10, 8], hotel: [16, 12], surf: [10, 8], gym: [12, 10], terminal: [14, 10], skyport: [16, 12], hangar: [22, 16], review: [14, 12], adminhq: [22, 16], lighthouse: [10, 10], cottage: [10, 8], farmhouse: [12, 10], cabin: [10, 8], barn: [16, 12], member: [12, 12], rocket: [12, 10], mission: [16, 12], petshop: [12, 10], dive: [10, 8], hostel: [14, 10], workshop: [14, 10], diner: [12, 10], police: [16, 12], hospital: [16, 14], prison: [22, 16], yachtclub: [14, 12] };
   [W, D] = SIZES[kind] || [12, 10];
-  const STYLE = { cinema: ['#2A2238', '#3A2E4A', 'carpet'], arcade: ['#211C36', '#2B2448', 'checker'], mart: ['#F3EEE2', '#E9E6DF', 'tiles'], gym: ['#EFEFEF', '#5D6672', 'rubber'], hangar: ['#C9CED3', '#9AA1A8', 'concrete'], barn: ['#B65A48', '#B98757', 'planks'], terminal: ['#E3E7EA', '#D8DCE0', 'tiles'], skyport: ['#E3E7EA', '#CFD6DC', 'tiles'], review: ['#F4EFE4', '#E6DFCF', 'tiles'], lighthouse: ['#F4F1EA', '#9C9688', 'stone'], cafe: ['#F7E9D6', '#C9935F', 'planks'], bakery: ['#FBE9EF', '#F4E3C8', 'checker'], library: ['#EFE6D2', '#B98757', 'planks'], hotel: ['#F7F1E6', '#D8C8A8', 'carpet'], surf: ['#BFE8E0', '#E8D7AE', 'planks'], townhall: ['#F4EFE4', '#C9C3B5', 'tiles'], post: ['#F3EEE2', '#D8D2C4', 'tiles'], cottage: ['#F4EFE4', '#B98757', 'planks'], cabin: ['#C9935F', '#8E6440', 'planks'], farmhouse: ['#F7E9D6', '#B98757', 'planks'], rocket: ['#3A4252', '#2A303C', 'tiles'], mission: ['#2E3440', '#3A4150', 'carpet'], petshop: ['#FFF4E0', '#E8D7B8', 'checker'], dive: ['#CDEBF2', '#B8C9CF', 'tiles'], hostel: ['#F4EFE4', '#C9935F', 'planks'], workshop: ['#D8D2C4', '#9AA1A8', 'concrete'], diner: ['#F7E9D6', '#E2574C', 'checker'], police: ['#E8EEF5', '#CFD6DF', 'tiles'], hospital: ['#F7F9FB', '#E1F0F4', 'tiles'], prison: ['#8E959E', '#767D86', 'concrete'], yachtclub: ['#F7F1E6', '#C9935F', 'planks'] };
+  const STYLE = { cinema: ['#2A2238', '#3A2E4A', 'carpet'], arcade: ['#211C36', '#2B2448', 'checker'], mart: ['#F3EEE2', '#E9E6DF', 'tiles'], gym: ['#EFEFEF', '#5D6672', 'rubber'], hangar: ['#C9CED3', '#9AA1A8', 'concrete'], barn: ['#B65A48', '#B98757', 'planks'], terminal: ['#E3E7EA', '#D8DCE0', 'tiles'], skyport: ['#E3E7EA', '#CFD6DC', 'tiles'], review: ['#F4EFE4', '#E6DFCF', 'tiles'], adminhq: ['#161F2E', '#1F2A3E', 'tiles'], lighthouse: ['#F4F1EA', '#9C9688', 'stone'], cafe: ['#F7E9D6', '#C9935F', 'planks'], bakery: ['#FBE9EF', '#F4E3C8', 'checker'], library: ['#EFE6D2', '#B98757', 'planks'], hotel: ['#F7F1E6', '#D8C8A8', 'carpet'], surf: ['#BFE8E0', '#E8D7AE', 'planks'], townhall: ['#F4EFE4', '#C9C3B5', 'tiles'], post: ['#F3EEE2', '#D8D2C4', 'tiles'], cottage: ['#F4EFE4', '#B98757', 'planks'], cabin: ['#C9935F', '#8E6440', 'planks'], farmhouse: ['#F7E9D6', '#B98757', 'planks'], rocket: ['#3A4252', '#2A303C', 'tiles'], mission: ['#2E3440', '#3A4150', 'carpet'], petshop: ['#FFF4E0', '#E8D7B8', 'checker'], dive: ['#CDEBF2', '#B8C9CF', 'tiles'], hostel: ['#F4EFE4', '#C9935F', 'planks'], workshop: ['#D8D2C4', '#9AA1A8', 'concrete'], diner: ['#F7E9D6', '#E2574C', 'checker'], police: ['#E8EEF5', '#CFD6DF', 'tiles'], hospital: ['#F7F9FB', '#E1F0F4', 'tiles'], prison: ['#8E959E', '#767D86', 'concrete'], yachtclub: ['#F7F1E6', '#C9935F', 'planks'] };
   if (STYLE[kind]) [wallC, floorC, floorPat] = STYLE[kind];
   if (kind === 'lighthouse') round = true;
 
@@ -517,6 +517,56 @@ export function buildInterior(spec) {
       npc('captain', 'COMMODORE REED', 4.4, 1.9, 0, 'WELCOME TO PALM YACHT CLUB! ORDER ANY VESSEL NEAR THE WATERFRONT TO CRUISE THE ARCHIPELAGO.');
       break;
     }
+    case 'adminhq': {
+      // Live animated PC monitor & giant Command Wall Screen canvases
+      const addAnimScreen = (w, h, px, py, pz, ry = 0, rx = 0, mode = 'main') => {
+        const cv = document.createElement('canvas'); cv.width = 512; cv.height = Math.round(512 * h / w);
+        const ctx2 = cv.getContext('2d');
+        const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+        const m = new THREE.Mesh(G.plane(w, h), new THREE.MeshBasicMaterial({ map: tex }));
+        m.position.set(px, py, pz); m.rotation.set(rx, ry, 0); m.userData.noOutline = true; m.userData.dynamic = true;
+        root.add(m);
+        dyn.animScreens.push({ cv, ctx: ctx2, tex, mode, last: -1 });
+      };
+      // Giant panoramic Mega Wall Display + twin side live telemetry screens on the North wall
+      root.add(boxB(10.2, 3.6, 0.2, '#0B101A', 11, 0.6, 0.14), boxB(10.4, 0.14, 0.24, '#5CE1E6', 11, 4.2, 0.14));
+      addAnimScreen(9.6, 3.2, 11, 2.4, 0.26, 0, 0, 'mega');
+      root.add(boxB(4.6, 2.4, 0.18, '#0B101A', 3.1, 1.2, 0.14));
+      addAnimScreen(4.2, 2.05, 3.1, 2.4, 0.25, 0, 0, 'queue');
+      root.add(boxB(4.6, 2.4, 0.18, '#0B101A', 18.9, 1.2, 0.14));
+      addAnimScreen(4.2, 2.05, 18.9, 2.4, 0.25, 0, 0, 'mcp');
+      // Center curved Executive Desk + Triple Animated PC Monitors + Executive Seat
+      put(F.counter('#1E2636', '#5CE1E6', 5.6), 11, 5.2, 0, 0, [5.8, 1.1]);
+      for (const ox of [-1.45, 0, 1.45]) {
+        const ang = ox === 0 ? 0 : ox < 0 ? 0.24 : -0.24;
+        root.add(mesh(G.box(1.15, 0.72, 0.06), DARK, 11 + ox, 1.54, 4.95, { ry: ang }));
+        addAnimScreen(1.06, 0.62, 11 + ox + Math.sin(ang) * 0.04, 1.54, 4.99, ang, 0, ox === 0 ? 'winos' : 'term');
+      }
+      put(F.chair('#5CE1E6'), 11, 6.6, Math.PI, 0, [0.6, 0.6]); seats.push({ x: 11, z: 6.6, ry: Math.PI, y: 0 });
+      // Side Operator PC Workstations with animated screens & sit-able swivel chairs
+      for (const [wx, rot, lb] of [[4.2, 0.35, 'WORLD OS MONITOR'], [17.8, -0.35, 'MCP 40-TOOLS PC']]) {
+        put(F.table('#273248', 2.4, 1.0), wx, 6.2, rot, 0, [2.4, 1.1]);
+        root.add(mesh(G.box(1.5, 0.85, 0.06), DARK, wx, 1.28, 6.0, { ry: rot }));
+        addAnimScreen(1.38, 0.76, wx + Math.sin(rot) * 0.05, 1.28, 6.05, rot, 0, wx < 10 ? 'term' : 'mcp');
+        put(F.chair('#F2C06B'), wx, 7.4, Math.PI + rot, 0, [0.55, 0.55]);
+        seats.push({ x: wx, z: 7.4, ry: Math.PI + rot, y: 0 });
+        item('pc_station', wx, 7.6, lb, { r: 2.0 });
+      }
+      // Server racks + Live World Hologram Table + Jury Lounge Sofas
+      for (let i = 0; i < 4; i++) {
+        root.add(boxB(0.9, 2.5, 1.0, '#101622', 0.8, 0, 2.5 + i * 2.3), mesh(G.box(0.04, 1.9, 0.7), glow(i % 2 ? '#5CE1E6' : '#7EE04A', 0.7), 1.26, 1.2, 2.5 + i * 2.3, { noOutline: true }));
+        root.add(boxB(0.9, 2.5, 1.0, '#101622', 21.2, 0, 2.5 + i * 2.3), mesh(G.box(0.04, 1.9, 0.7), glow(i % 2 ? '#F2C06B' : '#5CE1E6', 0.7), 20.74, 1.2, 2.5 + i * 2.3, { noOutline: true }));
+      }
+      box(0.2, 1.8, 1.4, 11.4); box(20.6, 1.8, 21.8, 11.4);
+      put(F.miniIsland(), 11, 10.6, 0, 0, [3, 2]);
+      const aHolo = mesh(G.torus(1.4, 0.04, 4, 32), glow('#5CE1E6', 1.1), 11, 1.35, 10.6, { rx: Math.PI / 2, noOutline: true });
+      aHolo.userData.dynamic = true; root.add(aHolo); dyn.spin.push(aHolo);
+      put(F.sofa('#2A3950', 2.8), 4.6, 11.6, Math.PI / 2, 0, [0.9, 2.8, 0.55]); seats.push({ x: 4.6, z: 11.6, ry: Math.PI / 2, y: 0.05 });
+      put(F.sofa('#2A3950', 2.8), 17.4, 11.6, -Math.PI / 2, 0, [0.9, 2.8, 0.55]); seats.push({ x: 17.4, z: 11.6, ry: -Math.PI / 2, y: 0.05 });
+      item('admin_os', 11, 6.8, 'WINDOWS ADMIN CONTROL OS', { r: 2.5 });
+      npc('mayor', 'SYSTEM ADMIN', 13.4, 4.4, -0.3, 'THIS IS ADMIN COMMAND HQ! SIT AT ANY PC WORKSTATION OR PRESS F AT THE CONSOLE FOR WINDOWS WORLD CONTROL.');
+      break;
+    }
   }
   // Universal interior architectural & decor enrichment so no interior looks empty
   if (!round && kind !== 'member' && kind !== 'prison') {
@@ -561,6 +611,38 @@ export function buildInterior(spec) {
       for (const c of dyn.spin) { if (c.dog) { c.dog.update(dt, { sit: Math.sin(t * 0.3 + c.dog.root.position.x) > 0, wag: 1, bark: Math.random() < dt * 0.15 }); continue; } c.rotation.y += Math.sin(t * 0.7 + c.position.x) * dt; c.position.y = Math.abs(Math.sin(t * 6 + c.position.x)) * 0.05; }
       for (const c of chars) { const d = Math.hypot(px - c.x, pz - c.z); const want = d < 5 ? Math.atan2(px - c.x, pz - c.z) : c.baseRy; let dr = want - c.char.root.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); c.char.root.rotation.y += dr * Math.min(1, dt * 4); c.char.update(dt, {}); }
       warm.intensity = (kind === 'arcade' ? 6.5 + Math.sin(t * 3) * 1.5 : warm.intensity);
+      if (dyn.animScreens?.length) {
+        for (const sc of dyn.animScreens) {
+          if (t - sc.last < 0.1) continue;
+          sc.last = t;
+          const g = sc.ctx, cw = sc.cv.width, ch = sc.cv.height;
+          g.fillStyle = '#0A101B'; g.fillRect(0, 0, cw, ch);
+          g.strokeStyle = 'rgba(92,225,230,0.12)'; g.lineWidth = 1;
+          for (let x = 0; x < cw; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, ch); g.stroke(); }
+          for (let y = 0; y < ch; y += 24) { g.beginPath(); g.moveTo(0, y); g.lineTo(cw, y); g.stroke(); }
+          g.fillStyle = sc.mode === 'winos' ? '#1E3A5F' : '#132238'; g.fillRect(0, 0, cw, 28);
+          g.fillStyle = Math.sin(t * 4) > 0 ? '#7EE04A' : '#5CE1E6'; g.fillRect(10, 9, 10, 10);
+          g.fillStyle = '#F7F3EA'; g.font = 'bold 14px monospace';
+          const hdr = sc.mode === 'mega' ? 'VIBE TRIBE // ADMIN COMMAND CENTER // LIVE TELEMETRY'
+            : sc.mode === 'winos' ? 'ADMIN WINDOWS OS v2.6 [ONLINE]'
+            : sc.mode === 'queue' ? 'REVIEW QUEUE & ROOM APPROVALS'
+            : sc.mode === 'mcp' ? 'MCP SERVER: 40 TOOLS ACTIVE' : 'SYSTEM NODE MONITOR';
+          g.fillText(hdr, 28, 19);
+          for (let i = 0; i < 12; i++) {
+            const bh = 16 + Math.abs(Math.sin(t * 2.5 + i * 0.7)) * (ch * 0.45);
+            g.fillStyle = i % 3 === 0 ? '#F2C06B' : '#5CE1E6';
+            g.fillRect(18 + i * ((cw - 36) / 12), ch - 18 - bh, Math.max(8, (cw - 80) / 14), bh);
+          }
+          g.strokeStyle = '#7EE04A'; g.lineWidth = 3; g.beginPath();
+          for (let x = 14; x < cw - 14; x += 10) {
+            const yy = ch * 0.45 + Math.sin(x * 0.04 + t * 5) * (ch * 0.16);
+            if (x === 14) g.moveTo(x, yy); else g.lineTo(x, yy);
+          }
+          g.stroke();
+          g.fillStyle = 'rgba(92,225,230,0.14)'; g.fillRect(0, (t * 140) % ch, cw, 4);
+          sc.tex.needsUpdate = true;
+        }
+      }
     },
     dispose() { scene.traverse(o => { if (o.isMesh && o.geometry && !o.geometry.userData?.shared) o.geometry.dispose?.(); }); },
   };

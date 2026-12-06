@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import { openDb, DATA_DIR, BACKEND_ROOT, now } from './db.mjs';
 import { createRouter, HttpError, json, send, readJson, readBody, bad, notFound, unauthorized, forbidden } from './http.mjs';
 import { hashPassword, verifyPassword, createWebSession, destroyWebSession, userFromCookie, createApiKey, principalFromBearer, touchConnection, hasConnection, requireUser, requireAdmin } from './auth.mjs';
-import { eligibility, assertCanBuild, createDraft, updateDraft, submitForReview, myRooms, roomStatusForOwner, getVersionForOwner, publicWorld, publicProfile, reviewQueue, decide, castVote, freeAttachCells, logActivity, getRoomBySlug } from './rooms.mjs';
+import { eligibility, assertCanBuild, createDraft, updateDraft, submitForReview, myRooms, roomStatusForOwner, getVersionForOwner, publicWorld, publicProfile, reviewQueue, decide, castVote, freeAttachCells, logActivity, getRoomBySlug, adminAllRooms, worldEdits } from './rooms.mjs';
 import { roomTemplate, ART_GUIDELINES, PNG_SPEC } from './template.mjs';
 import { validateRoomPng, templateOverlayPng } from './png.mjs';
 import { buildRoomBrief } from './brief.mjs';
@@ -204,6 +204,29 @@ export function createApp({ db = openDb(), quietSeed = false } = {}) {
 
   // ---------------- admin ----------------
   r.get('/api/admin/queue', (ctx) => { requireAdmin(ctx); json(ctx.res, { queue: reviewQueue(db), free_cells: freeAttachCells(db) }); });
+  r.get('/api/admin/rooms', (ctx) => { requireAdmin(ctx); json(ctx.res, { rooms: adminAllRooms(db), free_cells: freeAttachCells(db), world_edits: worldEdits(db) }); });
+  r.post('/api/admin/world', async (ctx) => {
+    const a = requireAdmin(ctx); const b = await readJson(ctx.req);
+    if (b.environment) {
+      db.prepare(`INSERT INTO world_settings (key, value_json, updated_by, updated_at) VALUES ('environment', ?, ?, ?) ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json, updated_by=excluded.updated_by, updated_at=excluded.updated_at`).run(JSON.stringify(b.environment), a.id, now());
+    }
+    if (b.announcement !== undefined) {
+      const ann = b.announcement ? { message: String(b.announcement).slice(0, 160), accent: '#5CE1E6', at: now() } : null;
+      if (ann) db.prepare(`INSERT INTO world_settings (key, value_json, updated_by, updated_at) VALUES ('announcement', ?, ?, ?) ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json, updated_by=excluded.updated_by, updated_at=excluded.updated_at`).run(JSON.stringify(ann), a.id, now());
+      else db.prepare(`DELETE FROM world_settings WHERE key = 'announcement'`).run();
+    }
+    if (b.spawn_prop) {
+      const p = b.spawn_prop, id = `adm_${crypto.randomBytes(4).toString('hex')}`;
+      db.prepare('INSERT INTO world_props (id, kind, label, district, x, z, rotation, scale, color, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(id, p.kind || 'lamp', p.label ? String(p.label).slice(0, 48) : null, p.district || 'main', Number(p.x) || 0, Number(p.z) || 0, 0, Number(p.scale) || 1, p.color || '#5CE1E6', a.id);
+    }
+    if (b.remove_prop_id) db.prepare('DELETE FROM world_props WHERE id = ?').run(String(b.remove_prop_id));
+    if (b.spawn_npc) {
+      const n = b.spawn_npc, id = `admn_${crypto.randomBytes(4).toString('hex')}`;
+      db.prepare('INSERT INTO world_npcs (id, name, role, district, x, z, line, accent, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(id, String(n.name || 'AGENT').toUpperCase().slice(0, 24), String(n.role || 'admin').slice(0, 24), n.district || 'main', Number(n.x) || 0, Number(n.z) || 0, String(n.line || 'System operational.').slice(0, 240), n.accent || '#5CE1E6', a.id);
+    }
+    logActivity(db, a.id, 'web', 'admin.world_control', b);
+    json(ctx.res, { ok: true, world_edits: worldEdits(db) });
+  });
   r.post('/api/admin/versions/:id/decision', async (ctx) => {
     const a = requireAdmin(ctx); const b = await readJson(ctx.req);
     json(ctx.res, decide(db, a, Number(ctx.params.id), b.decision, b.feedback, Number.isInteger(b.gx) && Number.isInteger(b.gy) ? { gx: b.gx, gy: b.gy } : null));
