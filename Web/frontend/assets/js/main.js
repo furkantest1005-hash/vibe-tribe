@@ -165,9 +165,10 @@ function buildShell() {
     h('button', { class: 'sq', title: 'Open 2D-in-3D Atlas', 'aria-label': 'Open 2D-in-3D Atlas', onclick: () => { setMode('walk'); S?.atlas?.open(); } }, '🌐'),
     h('button', { class: 'sq', title: 'Guided Tour (Random Room)', 'aria-label': 'Guided Tour', onclick: () => { const rooms = data?.rooms || []; if (rooms.length) { const r = rooms[Math.floor(Math.random() * rooms.length)]; S?.atlas?.travel ? S.atlas.travel({ name: r.name, x: W.buildings.find(b => b.room.slug === r.slug)?.x ?? 0, z: (W.buildings.find(b => b.room.slug === r.slug)?.z ?? 0) + 8, face: 0 }) : W.walkTo(r.slug); } } }, '🧭'));
   els.touch = buildTouch();
+  const readyToBuild = !!(me.eligibility?.connected || me.rooms?.length);
   els.hud = h('div', { class: 'hud' },
     h('div', { class: 'hud-tl' }, h('a', { class: 'pill logo', href: '/?skip=1', title: 'Vibe Tribe' }, h('span', { class: 'gem' }, '◆'), pixelCanvas('VIBE TRIBE', 3, { color: '#1F2630', shadow: null })), els.modeSeg),
-    h('div', { class: 'hud-tr' }, els.coins, h('a', { class: 'pill lime hide-md', href: '/account', title: 'Join, pay the simulated $10 permit, build your room' }, '+ Open a room'), acct, els.clock, h('div', { style: 'position:relative' }, els.menuBtn, els.menu)),
+    h('div', { class: 'hud-tr' }, els.coins, h('a', { class: 'pill lime hide-md', href: readyToBuild ? '/builder' : '/account', title: readyToBuild ? 'Open the 3D Room Builder' : 'Join, pay the simulated $10 permit, build your room' }, me.rooms?.length ? '✦ Edit my room' : readyToBuild ? '✦ Room Builder' : '+ Open a room'), acct, els.clock, h('div', { style: 'position:relative' }, els.menuBtn, els.menu)),
     h('nav', { class: 'rail', 'aria-label': 'Quick actions' }, els.mute, els.sun, els.phone, els.emoteBtn, els.bizBtn, els.home, els.mapBtn, els.streamBtn),
     els.emotes, els.quests, els.district, els.prompts, els.mapctl, els.mapTip, els.card, els.debug, els.touch, els.banner, els.where, els.mini,
     h('div', { class: 'web-badge' }, 'Web version · three.js in your browser'));
@@ -729,10 +730,10 @@ function showMapHover(info) {
   const p = W.playerPos();
   if (info.b) {
     const r = info.b.room, d = Math.round(Math.hypot(info.b.x - p.x, info.b.z - p.z));
-    els.mapTip.innerHTML = `<div style="color:#7EE04A">${r.name}</div><div style="opacity:.82;font-weight:600">${r.content?.profile?.category || 'Room'} · ${r.votes?.net ?? 0} votes · ${d}m</div><div style="color:#7EE8FF;font-size:10.5px;margin-top:2px">Click for Teleport, Profile & Tools</div>`;
+    els.mapTip.innerHTML = `<div style="color:#7EE04A">${r.name}</div><div style="opacity:.82;font-weight:600">${r.content?.profile?.category || 'Room'} · ${r.votes?.net ?? 0} votes · ${d}m</div><div style="color:#7EE8FF;font-size:10.5px;margin-top:2px">Click to zoom & inspect · Click again to enter room</div>`;
   } else if (info.civic) {
     const c = info.civic, d = Math.round(Math.hypot(c.x - p.x, c.z - p.z));
-    els.mapTip.innerHTML = `<div style="color:#F2C06B">${c.name}</div><div style="opacity:.82;font-weight:600">Civic Hub · ${d}m away</div><div style="color:#7EE8FF;font-size:10.5px;margin-top:2px">Click to Teleport, Enter or Set GPS</div>`;
+    els.mapTip.innerHTML = `<div style="color:#F2C06B">${c.name}</div><div style="opacity:.82;font-weight:600">Civic Hub · ${d}m away</div><div style="color:#7EE8FF;font-size:10.5px;margin-top:2px">Click to focus · Click again to enter</div>`;
   } else if (info.plot) {
     els.mapTip.innerHTML = `<div style="color:#7EE04A">OPEN BUILDING PLOT</div><div style="opacity:.82;font-weight:600">Cell ${info.plot.gx}, ${info.plot.gy} · Click to claim</div>`;
   }
@@ -755,7 +756,8 @@ function showRoomCard(room, b) {
       h('p', { class: 'muted', style: 'font-size:12.5px' }, `${room.votes?.net ?? 0} net votes · ${room.votes?.tiles || 1} floor${(room.votes?.tiles || 1) > 1 ? 's' : ''} · ${dist}m away · ${etaText(dist)}`),
       mySlugs.has(room.slug) ? h('p', { class: 'muted', style: 'font-size:12.5px;color:#2FA394;font-weight:800' }, 'This is your room. Edit it in the builder: changes go to review as a new version.') : null,
       h('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px' },
-        h('button', { class: 'btn-game go', onclick: () => { hideCard(); if (bObj) { S?.atlas?.travel ? S.atlas.travel({ name: room.name, x: bObj.door.x, z: bObj.door.z + 2, face: 0 }) : W.teleport(bObj.door.x, bObj.door.z + 2); } } }, '⚡ Teleport'),
+        bObj ? h('button', { class: 'btn-game go', onclick: () => { hideCard(); W.enterBuilding?.(bObj); setModeUi(); } }, '🚪 Enter Room') : null,
+        h('button', { class: 'btn-game', onclick: () => { hideCard(); if (bObj) { S?.atlas?.travel ? S.atlas.travel({ name: room.name, x: bObj.door.x, z: bObj.door.z + 2, face: 0 }) : W.teleport(bObj.door.x, bObj.door.z + 2); } } }, '⚡ Teleport'),
         h('button', { class: 'btn-game', onclick: () => { hideCard(); W.walkTo(room.slug); setModeUi(); } }, '🚶 Walk'),
         h('button', { class: 'btn-game', onclick: () => openProfile(room.slug) }, '📋 Profile'),
         h('button', { class: 'btn-game', onclick: () => { if (bObj) { GUI.setWaypoint({ x: bObj.x, z: bObj.z, label: room.name, slug: room.slug }); paintQuests(); toast(`GPS Waypoint: ${room.name}`); } } }, '🧭 GPS'),
@@ -815,13 +817,13 @@ function showCivicCard(civic) {
 let plotPreviewFloors = 0;
 function showPlotCard(plot) {
   hideCard(true); audio.sfx.tick(); plotPreviewFloors = 0;
-  const signed = !!me.user;
+  const signed = !!me.user, ready = !!(me.eligibility?.connected || me.rooms?.length || mySlugs.size > 0);
   fill(els.card, h('button', { class: 'x', 'aria-label': 'Close', onclick: () => hideCard() }, '×'),
     h('header', {}, pixelCanvas('FREE PLOT', 3, { color: '#FFFFFF', shadow: '#1F2630', outline: '#1F2630' }), h('small', {}, `Cell ${plot.gx}, ${plot.gy}`)),
     h('div', { class: 'body' },
-      h('p', {}, 'Open a room here: become a member, take the $10 permit (simulated, no real money), connect your agent, build your room, then an admin approves it and places it on the map.'),
+      h('p', {}, ready ? 'Your setup is complete! Jump straight into the 3D Room Builder to design your studio, then submit it for placement on the map.' : 'Open a room here: become a member, take the $10 permit (simulated, no real money), connect your agent, build your room, then an admin approves it and places it on the map.'),
       h('p', { class: 'muted', style: 'font-size:12.5px' }, 'The admin chooses the final cell when approving.'),
-      h('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px' }, h('a', { class: 'btn-game go', href: '/account' }, signed ? '+ Open a room' : 'Sign in to start'),
+      h('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px' }, h('a', { class: 'btn-game go', href: ready ? '/builder' : '/account' }, ready ? '✦ Open Room Builder' : signed ? '+ Open a room' : 'Sign in to start'),
         h('button', { class: 'btn-game', title: 'Place a sample room on this plot (only on your screen); click again for more floors', onclick: (e) => { plotPreviewFloors = plotPreviewFloors % 4 + 1; S?.maptools?.previewPlot(plot, { name: me.user?.display_name ? `${me.user.display_name}'s room`.toUpperCase() : 'YOUR ROOM', floors: plotPreviewFloors }); e.currentTarget.textContent = `👁 Preview: ${plotPreviewFloors} floor${plotPreviewFloors > 1 ? 's' : ''}`; } }, '👁 Preview a room here'),
         h('button', { class: 'btn-game', onclick: () => { S?.maptools?.clearPreview(); hideCard(); } }, 'Later'))));
   els.card.classList.remove('hidden');

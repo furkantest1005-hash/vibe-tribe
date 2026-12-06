@@ -496,19 +496,51 @@ export function createWorld(container, opts = {}) {
   }
   function groundHit(e, y = 0) { setRay(e); const t = -(ray.ray.origin.y - y) / ray.ray.direction.y; if (!(t > 0)) return null; return ray.ray.at(t, new THREE.Vector3()); }
   const clickHooks = [];
+  function pickInsideAt(e) {
+    if (!inside) return null;
+    setRay(e); let best = null, bd = Infinity;
+    for (const it of inside.items || []) {
+      const r = Math.max(1.15, (it.r || 1.6) * 0.68), h = it.exit ? 2.8 : 2.3;
+      tmpBox.min.set(it.x - r, 0, it.z - r); tmpBox.max.set(it.x + r, h, it.z + r);
+      if (ray.ray.intersectBox(tmpBox, hitP)) { const d = hitP.distanceTo(ray.ray.origin); if (d < bd) { bd = d; best = { item: it, p: hitP.clone() }; } }
+    }
+    for (const c of inside.chars || []) {
+      tmpBox.min.set(c.x - 0.7, 0, c.z - 0.7); tmpBox.max.set(c.x + 0.7, 2.0, c.z + 0.7);
+      if (ray.ray.intersectBox(tmpBox, hitP)) { const d = hitP.distanceTo(ray.ray.origin) - 0.5; if (d < bd) { bd = d; best = { ichar: c, p: hitP.clone() }; } }
+    }
+    return best;
+  }
   function click(e) {
     for (const f of clickHooks) if (f(e, { ray, setRay, groundHit, mode }) === true) return;
     if (mode === 'ext') { ext?.onClick?.(e, { ray, setRay, groundHit }); return; }
-    if (mode === 'inside') { const g = groundHit(e, 0); if (g && inside.groundAt(g.x, g.z) != null) { st.target = { x: g.x, z: g.z }; ping(g.x, g.z, inside.scene); } return; }
+    if (mode === 'inside') {
+      const ih = pickInsideAt(e);
+      if (ih?.item) {
+        const reach = (ih.item.r || 1.8) + 1.35;
+        if (Math.hypot(st.x - ih.item.x, st.z - ih.item.z) < reach) { useItem(ih.item); return; }
+        st.target = { x: ih.item.x, z: ih.item.z, thenItem: ih.item }; ping(ih.item.x, ih.item.z, inside.scene); return;
+      }
+      if (ih?.ichar) {
+        if (Math.hypot(st.x - ih.ichar.x, st.z - ih.ichar.z) < 3.4) { ih.ichar.char.talk(1.6); ih.ichar.char.wave(1.2); onTalk({ kind: 'inside', npc: ih.ichar, interior: inside }); return; }
+        st.target = { x: ih.ichar.x, z: ih.ichar.z + 1.4, thenInsideNpc: ih.ichar }; ping(st.target.x, st.target.z, inside.scene); return;
+      }
+      const g = groundHit(e, 0); if (g && inside.groundAt(g.x, g.z) != null) { st.target = { x: g.x, z: g.z }; ping(g.x, g.z, inside.scene); } return;
+    }
     const hit = pickAt(e);
-    if (mode === 'map') { if (hit?.b) select(hit.b); else if (hit?.civic) { selected = hit.civic; mapView.tx = hit.civic.x; mapView.tz = hit.civic.z; onSelect(null, hit.civic); } else if (hit?.plot) { selPlot = hit.plot; onPlot(hit.plot); } else { selected = null; selPlot = null; onSelect(null); } return; }
+    if (mode === 'map') {
+      if (hit?.b) { if (selected === hit.b) enterBuilding(hit.b); else select(hit.b); }
+      else if (hit?.civic) {
+        if (selected === hit.civic && hit.civic.door) { enterDoor(hit.civic.door); return; }
+        selected = hit.civic; mapView.tx = hit.civic.x; mapView.tz = hit.civic.z; if (mapView.zoom < 1.65) { mapView.zoom = 1.65; updateOrtho(); } onSelect(null, hit.civic);
+      } else if (hit?.plot) { selPlot = hit.plot; onPlot(hit.plot); } else { selected = null; selPlot = null; onSelect(null); } return;
+    }
     if (mode !== 'walk') return;
     if (hit?.n) { const d = Math.hypot(st.x - hit.n.char.root.position.x, st.z - hit.n.char.root.position.z); if (d < 3.6) { talkToNpc(hit.n); return; } st.target = { x: hit.n.char.root.position.x, z: hit.n.char.root.position.z + 1.4, thenNpc: hit.n }; ping(st.target.x, st.target.z); return; }
     if (hit?.b) {
-      const b = hit.b, d = Math.hypot(st.x - b.npc.x, st.z - b.npc.z);
-      if (d < 3.4) { talkTo(b); return; }
-      if (!hit.npc && Math.hypot(st.x - b.door.x, st.z - b.door.z) < 3) { enterBuilding(b); return; }
-      st.target = { x: b.door.x + (b.npc.x - b.door.x) * 0.3, z: b.door.z + (b.npc.z - b.door.z) * 0.3, then: b }; ping(st.target.x, st.target.z); return;
+      const b = hit.b, d = Math.hypot(st.x - b.npc.x, st.z - b.npc.z), dDoor = Math.hypot(st.x - b.door.x, st.z - b.door.z);
+      if (hit.npc) { if (d < 3.4) { talkTo(b); return; } st.target = { x: b.door.x + (b.npc.x - b.door.x) * 0.4, z: b.door.z + (b.npc.z - b.door.z) * 0.4, then: b }; ping(st.target.x, st.target.z); return; }
+      if (dDoor < 3.4) { enterBuilding(b); return; }
+      st.target = { x: b.door.x, z: b.door.z, thenEnter: b }; ping(st.target.x, st.target.z); return;
     }
     if (hit?.plot) { onPlot(hit.plot); return; }
     const g = groundHit(e, st.y);
@@ -516,7 +548,8 @@ export function createWorld(container, opts = {}) {
   }
   let hoverB = null, hoverCivic = null, hoverPlot = null, selPlot = null, lastHoverRef = null;
   function hover(e) {
-    if (mode === 'cine' || mode === 'ext' || !inputOn || e.pointerType === 'touch' || mode === 'inside' || mode === 'ride') { hoverB = null; hoverCivic = null; hoverPlot = null; return; }
+    if (mode === 'inside') { hoverB = null; hoverCivic = null; hoverPlot = null; el.style.cursor = (inputOn && e.pointerType !== 'touch' && pickInsideAt(e)) ? 'pointer' : 'default'; return; }
+    if (mode === 'cine' || mode === 'ext' || !inputOn || e.pointerType === 'touch' || mode === 'ride') { hoverB = null; hoverCivic = null; hoverPlot = null; return; }
     const h = pickAt(e);
     hoverB = (mode === 'map' && h?.b) ? h.b : null;
     hoverCivic = (mode === 'map' && h?.civic) ? h.civic : null;
@@ -531,7 +564,7 @@ export function createWorld(container, opts = {}) {
   const pingMesh = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.55, 24), new THREE.MeshBasicMaterial({ color: P.C.lime, transparent: true, depthWrite: false }));
   pingMesh.rotation.x = -Math.PI / 2; pingMesh.visible = false; scene.add(pingMesh); let pingT = 0;
   function ping(x, z, sc = scene) { sc.add(pingMesh); pingMesh.position.set(x, ((mode === 'inside' ? inside.groundAt(x, z) : gen.groundAt(x, z, st.y + 1)) ?? 0) + 0.12, z); pingMesh.visible = true; pingT = 0; }
-  function select(b) { selected = b; if (mode === 'map') { mapView.tx = b.x; mapView.tz = b.z; } onSelect(b.room, b); }
+  function select(b) { selected = b; if (mode === 'map') { mapView.tx = b.x; mapView.tz = b.z; if (mapView.zoom < 1.65) { mapView.zoom = 1.65; updateOrtho(); } } onSelect(b.room, b); }
 
   // ---------- interaction ----------
   let near = { talk: null, door: null, station: null, seat: null, item: null };
@@ -592,7 +625,15 @@ export function createWorld(container, opts = {}) {
       const s = Math.sin(st.yaw), c = Math.cos(st.yaw); wx = ix * c + iz * s; wz = -ix * s + iz * c;
     } else if (st.target) {
       const dx = st.target.x - st.x, dz = st.target.z - st.z, d = Math.hypot(dx, dz);
-      if (d < 0.35) { const { then, thenNpc } = st.target; st.target = null; if (then && Math.hypot(st.x - then.npc.x, st.z - then.npc.z) < 3.6) talkTo(then); if (thenNpc && Math.hypot(st.x - thenNpc.char.root.position.x, st.z - thenNpc.char.root.position.z) < 3.6) talkToNpc(thenNpc); }
+      const reach = st.target.thenItem ? (st.target.thenItem.r || 1.8) + 0.9 : st.target.thenEnter ? 2.6 : 0.35;
+      if (d < reach) {
+        const { then, thenNpc, thenItem, thenInsideNpc, thenEnter } = st.target; st.target = null;
+        if (thenItem) useItem(thenItem);
+        else if (thenEnter) enterBuilding(thenEnter);
+        else if (thenInsideNpc) { thenInsideNpc.char.talk(1.6); thenInsideNpc.char.wave(1.2); onTalk({ kind: 'inside', npc: thenInsideNpc, interior: inside }); }
+        if (then && Math.hypot(st.x - then.npc.x, st.z - then.npc.z) < 3.6) talkTo(then);
+        if (thenNpc && Math.hypot(st.x - thenNpc.char.root.position.x, st.z - thenNpc.char.root.position.z) < 3.6) talkToNpc(thenNpc);
+      }
       else { wx = dx / d; wz = dz / d; len = 1; }
     }
     const now = performance.now();
@@ -617,7 +658,13 @@ export function createWorld(container, opts = {}) {
           const [bx, bz] = curCollide(st.x, st.z + smz, 0.42, st.y);
           if (okAt(ax, az)) { st.x = ax; st.z = az; }
           else if (okAt(bx, bz)) { st.x = bx; st.z = bz; }
-          else { [st.x, st.z] = curCollide(st.x, st.z, 0.42, st.y); st.target = null; break; }
+          else {
+            [st.x, st.z] = curCollide(st.x, st.z, 0.42, st.y);
+            const tgt = st.target; st.target = null;
+            if (tgt?.thenItem && Math.hypot(st.x - tgt.thenItem.x, st.z - tgt.thenItem.z) < (tgt.thenItem.r || 1.8) + 1.35) useItem(tgt.thenItem);
+            else if (tgt?.thenEnter && Math.hypot(st.x - tgt.thenEnter.door.x, st.z - tgt.thenEnter.door.z) < 3.6) enterBuilding(tgt.thenEnter);
+            break;
+          }
         }
       }
       const want = Math.atan2(wx, wz); let d = want - st.face; d = Math.atan2(Math.sin(d), Math.cos(d)); const df = d * Math.min(1, dt * 20); st.face += df; st.turn = df / Math.max(dt, 1e-3);

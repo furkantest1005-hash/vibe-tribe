@@ -35,7 +35,101 @@ let drag = null;            // { id, dx, dy, orig }
 let hover = null;           // id
 let drawn = [];             // [{ id, poly }] for hit testing, in draw order
 let preview3d = null, previewTimer = 0, tab = 'object';
-let canvas, ctx, issuesEl, statusEl, sideBody, paletteEl;
+let canvas, ctx, issuesEl, statusEl, sideBody, paletteEl, gateBannerEl, tplSelEl;
+
+const ROOM_PRESETS = {
+  ai_lab: {
+    label: 'AI Lab Preset',
+    sign_text: 'AI STUDIO',
+    theme: { floor: '#E9E6F5', walls: '#F7F5FB', accent: '#7A5AE0', sign: '#B9A7F2', screen: '#72C6BD' },
+    objects: [
+      { id: 'mf', type: 'mainframe', x: 9, y: 1, rotation: 0, interaction: 'open_profile' },
+      { id: 'sw1', type: 'screen_wall', wall: 'north', x: 3, label: 'AI WORKBENCH' },
+      { id: 'win1', type: 'window', wall: 'west', y: 2 },
+      { id: 'd1', type: 'monitor_desk', x: 1, y: 2, rotation: 90, label: 'MODELS' },
+      { id: 'c1', type: 'chair', x: 2, y: 2, rotation: 90 },
+      { id: 'd2', type: 'monitor_desk', x: 1, y: 5, rotation: 90, label: 'AGENTS' },
+      { id: 'c2', type: 'chair', x: 2, y: 5, rotation: 90 },
+      { id: 'sr1', type: 'server_rack', x: 11, y: 2, rotation: 0 },
+      { id: 'sr2', type: 'server_rack', x: 11, y: 3, rotation: 0 },
+      { id: 'mt1', type: 'meeting_table', x: 4, y: 4, rotation: 0 },
+      { id: 'sf1', type: 'sofa', x: 8, y: 8, rotation: 0 },
+      { id: 'rg1', type: 'rug', x: 4, y: 7 },
+      { id: 'p1', type: 'tall_plant', x: 0, y: 0, rotation: 0 },
+      { id: 'p2', type: 'plant', x: 0, y: 10, rotation: 0 },
+    ],
+  },
+  creator: {
+    label: 'Creator Studio Preset',
+    sign_text: 'ON AIR',
+    theme: { floor: '#2A2F3A', walls: '#3A4150', accent: '#E5484D', sign: '#F2C06B', screen: '#72C6BD' },
+    objects: [
+      { id: 'mf', type: 'mainframe', x: 10, y: 1, rotation: 0, interaction: 'open_profile' },
+      { id: 'sw1', type: 'screen_wall', wall: 'north', x: 2, label: 'LIVE STREAM', interaction: 'play_animation' },
+      { id: 'sg1', type: 'sign', wall: 'west', y: 1 },
+      { id: 'md1', type: 'monitor_desk', x: 3, y: 3, rotation: 0, label: 'STREAM' },
+      { id: 'ch1', type: 'chair', x: 3, y: 4, rotation: 0 },
+      { id: 'mc1', type: 'microphone', x: 5, y: 4, rotation: 0 },
+      { id: 'cm1', type: 'camera_tripod', x: 4, y: 7, rotation: 180 },
+      { id: 'rl1', type: 'ring_light', x: 2, y: 7, rotation: 0 },
+      { id: 'rl2', type: 'ring_light', x: 7, y: 6, rotation: 0 },
+      { id: 'sf1', type: 'sofa', x: 8, y: 8, rotation: 0 },
+      { id: 'rg1', type: 'rug', x: 2, y: 2 },
+      { id: 'p1', type: 'tall_plant', x: 11, y: 11, rotation: 0 },
+    ],
+  },
+  showroom: {
+    label: 'SaaS Showroom Preset',
+    sign_text: 'SHOWROOM',
+    theme: { floor: '#DDEFF5', walls: '#F2FAFC', accent: '#3C8DDB', sign: '#5DBB63', screen: '#72C6BD' },
+    objects: [
+      { id: 'mf', type: 'mainframe', x: 9, y: 1, rotation: 0, interaction: 'open_profile' },
+      { id: 'sw1', type: 'screen_wall', wall: 'north', x: 2, label: 'LIVE DEMO' },
+      { id: 'win1', type: 'window', wall: 'west', y: 4 },
+      { id: 'ct1', type: 'counter', x: 3, y: 5, rotation: 0, label: 'DEMO DESK' },
+      { id: 'k1', type: 'kiosk', x: 8, y: 5, rotation: 0, label: 'TRY NOW', interaction: 'play_animation' },
+      { id: 'ac1', type: 'armchair', x: 1, y: 8, rotation: 0 },
+      { id: 'ac2', type: 'armchair', x: 3, y: 8, rotation: 0 },
+      { id: 'tb1', type: 'coffee_table', x: 1, y: 9, rotation: 0 },
+      { id: 'wb1', type: 'whiteboard', x: 7, y: 8, rotation: 0 },
+      { id: 'p1', type: 'tall_plant', x: 0, y: 0, rotation: 0 },
+      { id: 'p2', type: 'plant', x: 11, y: 0, rotation: 0 },
+    ],
+  },
+  lounge: {
+    label: 'Focus Lounge Preset',
+    sign_text: 'LOUNGE',
+    theme: { floor: '#EFE2CC', walls: '#FAF4E8', accent: '#F29A4A', sign: '#F29A4A', screen: '#F7D9B8' },
+    objects: [
+      { id: 'mf', type: 'mainframe', x: 10, y: 8, rotation: 0, interaction: 'open_profile' },
+      { id: 'win1', type: 'window', wall: 'north', x: 1 },
+      { id: 'win2', type: 'window', wall: 'north', x: 8 },
+      { id: 'po1', type: 'poster', wall: 'west', y: 4, label: 'BUILD' },
+      { id: 'sf1', type: 'sofa', x: 4, y: 2, rotation: 0 },
+      { id: 'ct1', type: 'coffee_table', x: 4, y: 4, rotation: 0 },
+      { id: 'bb1', type: 'bean_bag', x: 2, y: 6, rotation: 0 },
+      { id: 'ar1', type: 'arcade', x: 10, y: 1, rotation: 0, label: 'MINI GAME' },
+      { id: 'bk1', type: 'bookshelf', x: 0, y: 1, rotation: 90 },
+      { id: 'lm1', type: 'lamp', x: 8, y: 6, rotation: 0 },
+      { id: 'rg1', type: 'rug', x: 4, y: 3 },
+      { id: 'p1', type: 'tall_plant', x: 0, y: 10, rotation: 0 },
+    ],
+  },
+};
+
+const draftStorageKey = () => `vt.builder.draft.${me?.user?.username || 'anon'}`;
+function persistLocalDraft() {
+  if (!me?.user || !content) return;
+  try { localStorage.setItem(draftStorageKey(), JSON.stringify({ content, roomId: roomInfo?.room_id || null, ts: Date.now() })); } catch {}
+}
+function clearLocalDraft() {
+  if (!me?.user) return;
+  try { localStorage.removeItem(draftStorageKey()); } catch {}
+}
+function readLocalDraft() {
+  if (!me?.user) return null;
+  try { return JSON.parse(localStorage.getItem(draftStorageKey()) || 'null'); } catch { return null; }
+}
 
 // ------------------------------------------------------------------ boot
 async function boot() {
@@ -49,11 +143,23 @@ async function boot() {
   if (roomInfo) {
     const v = await get(`/api/rooms/${roomInfo.room_id}/version`);
     content = v.version.content; roomInfo.latest = v.version;
+    saved = JSON.stringify(content);
+    const loc = readLocalDraft();
+    if (loc?.content && JSON.stringify(loc.content) !== saved) {
+      content = loc.content;
+      toast('Restored your unsaved local edits — click Save draft to upload them.');
+    }
   } else {
-    content = { schema: SCHEMA_ID, profile: { name: '' }, room: { theme: { floor: '#EFE6D2', walls: '#F7F3EA', accent: '#4FC9B8', sign: '#F2C06B', screen: '#72C6BD' }, sign_text: '', objects: [{ id: 'mf', type: 'mainframe', x: 9, y: 1, rotation: 0, interaction: 'open_profile' }] } };
+    const loc = readLocalDraft();
+    content = loc?.content || {
+      schema: SCHEMA_ID,
+      profile: { name: `${me.user.display_name || me.user.username}'s Room`.slice(0, 48), tagline: '', story: '' },
+      room: { ...structuredClone(ROOM_PRESETS.ai_lab), label: undefined },
+    };
+    delete content.room.label;
+    saved = '';
   }
   content.profile ||= {}; content.room ||= {}; content.room.objects ||= []; content.room.theme ||= {};
-  saved = JSON.stringify(content);
   layout();
   render();
 }
@@ -65,25 +171,40 @@ function layout() {
   paletteEl = h('aside', { class: 'panel palette' });
   issuesEl = h('div', { class: 'panel issues' });
   sideBody = h('div', { class: 'tabbody' });
+  gateBannerEl = h('div', { class: 'card hidden', style: 'margin:0 16px 0;padding:10px 14px;background:#FFF7DF;border:2px solid #1F2630;border-radius:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap' });
   const tabsEl = h('div', { class: 'tabs', role: 'tablist' });
   const paintTabs = () => fill(tabsEl, ...[['object', 'Object'], ['profile', 'Profile'], ['look', 'Look']].map(([id, l]) => h('button', { role: 'tab', 'aria-selected': String(tab === id), onclick: () => { tab = id; paintTabs(); paintSide(); } }, l)));
   paintTabs();
   const prevBox = h('div', { id: 'preview3d' }, h('span', { class: 'lbl' }, '3D preview · drag to orbit'));
   const tb = (label, fn, { title } = {}) => h('button', { class: 'btn small', onclick: fn, 'aria-label': `${label.slice(2)} (${title})`, title }, label);
-  fill(app, h('div', { class: 'bl' },
-    paletteEl,
-    h('section', { class: 'panel stage-wrap' },
-      h('div', { class: 'toolbar' },
-        tb('↶ Undo', undo, { title: 'Ctrl+Z' }), tb('↷ Redo', redo, { title: 'Ctrl+Y' }), h('span', { class: 'sep' }),
-        tb('⟳ Rotate', () => rotateSel(), { title: 'R' }), tb('✕ Delete', () => deleteSel(), { title: 'Delete' }), h('span', { class: 'sep' }),
-        h('button', { class: 'btn small primary', onclick: save }, 'Save draft'),
-        h('button', { class: 'btn small gold', onclick: submit }, 'Submit for review'),
-        statusEl),
-      canvas,
-      h('div', { class: 'hint' }, 'Pick an object, then click a cell. Drag to move. ', h('kbd', {}, 'R'), ' rotate · ', h('kbd', {}, 'Del'), ' remove · ', h('kbd', {}, '←↑→↓'), ' nudge · ', h('kbd', {}, 'Esc'), ' cancel · ', h('kbd', {}, 'Ctrl+S'), ' save. The dark mat marks the entrance: keep it clear.')),
-    h('div', { class: 'side' },
-      h('section', { class: 'panel' }, prevBox, tabsEl, sideBody),
-      issuesEl)));
+  tplSelEl = h('select', { class: 'btn small', style: 'max-width:170px', 'aria-label': 'Apply starter room preset', onchange: (e) => {
+    const k = e.target.value; if (!k || !ROOM_PRESETS[k]) return;
+    const p = ROOM_PRESETS[k];
+    snapshot();
+    content.room = { theme: { ...p.theme }, sign_text: p.sign_text, objects: structuredClone(p.objects) };
+    if (!content.profile.name?.trim()) content.profile.name = `${me.user.display_name || me.user.username}'s Studio`.slice(0, 48);
+    selected = null; tool = null; e.target.value = '';
+    render();
+    toast(`Applied "${p.label}" — customize & click Save draft!`);
+  } }, h('option', { value: '' }, '✨ Starter presets…'), ...Object.entries(ROOM_PRESETS).map(([k, p]) => h('option', { value: k }, p.label)));
+  fill(app,
+    gateBannerEl,
+    h('div', { class: 'bl' },
+      paletteEl,
+      h('section', { class: 'panel stage-wrap' },
+        h('div', { class: 'toolbar' },
+          tplSelEl, h('span', { class: 'sep' }),
+          tb('↶ Undo', undo, { title: 'Ctrl+Z' }), tb('↷ Redo', redo, { title: 'Ctrl+Y' }), h('span', { class: 'sep' }),
+          tb('⟳ Rotate', () => rotateSel(), { title: 'R' }), tb('✕ Delete', () => deleteSel(), { title: 'Delete' }), h('span', { class: 'sep' }),
+          h('button', { class: 'btn small primary', onclick: save }, 'Save draft'),
+          h('button', { class: 'btn small gold', onclick: submit }, 'Submit for review'),
+          statusEl),
+        canvas,
+        h('div', { class: 'hint' }, 'Pick an object or Starter preset, then click a cell. Drag to move. ', h('kbd', {}, 'R'), ' rotate · ', h('kbd', {}, 'Del'), ' remove · ', h('kbd', {}, '←↑→↓'), ' nudge · ', h('kbd', {}, 'Ctrl+S'), ' save. Dark mat = entrance (keep clear).')),
+      h('div', { class: 'side' },
+        h('section', { class: 'panel' }, prevBox, tabsEl, sideBody),
+        issuesEl)));
+  paintGateBanner();
   paintPalette();
   sizeCanvas();
   new ResizeObserver(sizeCanvas).observe(canvas);
@@ -92,9 +213,22 @@ function layout() {
   canvas.addEventListener('pointerup', onUp);
   canvas.addEventListener('pointerleave', () => { hover = null; if (!drag) ghost = null; draw(); });
   addEventListener('keydown', onKey);
-  addEventListener('beforeunload', (e) => { if (dirty()) { e.preventDefault(); e.returnValue = ''; } });
+  addEventListener('beforeunload', () => { persistLocalDraft(); });
   try { preview3d = mountRoomPreview(prevBox, content, { autoRotate: false }); }
   catch (e) { prevBox.append(h('p', { class: 'muted', style: 'padding:40px 12px' }, '3D preview needs WebGL, which this browser has disabled.')); }
+}
+
+function paintGateBanner() {
+  if (!gateBannerEl) return;
+  const e = me?.eligibility;
+  if (!e || (e.can_build && e.connected)) { gateBannerEl.classList.add('hidden'); return; }
+  const msg = !e.member ? 'Step 1/3 missing: Join Vibe Tribe on your Account page before saving to the server.'
+    : !e.paid ? 'Step 2/3 missing: Click the simulated $10 listing permit on your Account page before saving to the server.'
+    : 'Step 3/3 missing: Connect an agent or click "Create key → Test key" on your Account page to unlock server saving.';
+  gateBannerEl.classList.remove('hidden');
+  fill(gateBannerEl,
+    h('span', { style: 'font-size:13.5px;font-weight:600' }, `💡 ${msg} (Your edits autosave locally here!)`),
+    h('a', { class: 'btn small gold', href: '/account' }, 'Finish setup on Account →'));
 }
 
 function sizeCanvas() {
@@ -201,7 +335,12 @@ function drawObj(o, t, { selected = false, hover = false, ghost = false, ok = tr
       const [fx, fy] = r === 0 ? [cx, y1 - 0.15] : r === 90 ? [x0 + 0.15, cy] : r === 180 ? [cx, y0 + 0.15] : [x1 - 0.15, cy];
       const [mx, my] = P(fx, fy, z1); ctx.beginPath(); ctx.arc(mx, my, 3.5, 0, Math.PI * 2); ctx.fillStyle = '#1B2430'; ctx.fill();
     }
-    if (o.type === 'mainframe') label('★', centroid(top), '#fff', 16);
+    const cTop = centroid(top);
+    if (o.type === 'mainframe') { label('★', cTop, '#fff', 16); label('PROFILE', [cTop[0], cTop[1] + 12], '#E6FAF3', 8); }
+    else if (o.type === 'monitor_desk') label('🖥', cTop, '#1B2430', 11);
+    else if (o.type === 'plant' || o.type === 'tall_plant') label('🌿', cTop, '#1B2430', 11);
+    else if (o.type === 'arcade') label('🕹', cTop, '#1B2430', 11);
+    else if (o.label) label(o.label.slice(0, 10), cTop, '#1B2430', 9);
     hull = [P(x0, y0, z1), P(x1, y0, z1), P(x1, y0, z0), P(x1, y1, z0), P(x0, y1, z0), P(x0, y1, z1)];
   }
   ctx.globalAlpha = 1;
@@ -334,7 +473,7 @@ function cleanEmpty(p, key) { if (p[key] && Object.values(p[key]).every(v => v =
 let editTimer = 0;
 function edited({ redraw3d = false } = {}) {
   clearTimeout(editTimer);
-  editTimer = setTimeout(() => { snapshotIfChanged(); paintIssues(); paintStatus(); if (redraw3d) { draw(); schedule3d(); } }, 250);
+  editTimer = setTimeout(() => { snapshotIfChanged(); persistLocalDraft(); paintIssues(); paintStatus(); if (redraw3d) { draw(); schedule3d(); } }, 200);
 }
 let lastSnap = '';
 function snapshotIfChanged() { const s = JSON.stringify(content); if (s !== lastSnap && lastSnap) history.push(lastSnap); lastSnap = s; }
@@ -371,7 +510,15 @@ function paintObject() {
 
 function paintProfile() {
   const p = content.profile;
-  const f = (label, path, opts) => field(label, path.split('.').reduce((o, k) => o?.[k], p), (v) => { setPath(p, path, v); if (path.startsWith('metric.')) cleanEmpty(p, 'metric'); if (path.startsWith('primary_link.')) cleanEmpty(p, 'primary_link'); if (path.startsWith('contact.')) cleanEmpty(p, 'contact'); edited(); }, opts);
+  const f = (label, path, opts) => field(label, path.split('.').reduce((o, k) => o?.[k], p), (v) => {
+    setPath(p, path, v);
+    if (path === 'primary_link.url' && v && !p.primary_link?.label) setPath(p, 'primary_link.label', 'Visit site');
+    if (path === 'contact.url' && v && !p.contact?.label) setPath(p, 'contact.label', 'Contact');
+    if (path.startsWith('metric.')) cleanEmpty(p, 'metric');
+    if (path.startsWith('primary_link.')) cleanEmpty(p, 'primary_link');
+    if (path.startsWith('contact.')) cleanEmpty(p, 'contact');
+    edited();
+  }, opts);
   const listBox = (key, max, blank, render) => {
     const arr = (p[key] ||= []);
     const box = h('div', { class: 'stack', style: 'gap:8px' });
@@ -426,12 +573,23 @@ function paintStatus() {
 function schedule3d() { clearTimeout(previewTimer); previewTimer = setTimeout(() => { try { preview3d?.update(content); } catch (e) { console.warn(e); } }, 120); }
 
 let paletteTool = null;
-function render() { if ((tool?.type ?? null) !== paletteTool) { paletteTool = tool?.type ?? null; paintPalette(); } draw(); paintSide(); paintIssues(); paintStatus(); schedule3d(); lastSnap = JSON.stringify(content); }
+function render() { if ((tool?.type ?? null) !== paletteTool) { paletteTool = tool?.type ?? null; paintPalette(); } draw(); paintSide(); paintIssues(); paintStatus(); persistLocalDraft(); schedule3d(); lastSnap = JSON.stringify(content); }
 
 // ------------------------------------------------------------------ save / submit
 async function save() {
+  if (!content.profile?.name?.trim()) {
+    content.profile.name = `${me.user.display_name || me.user.username}'s Studio`.slice(0, 48);
+  }
+  if (content.profile?.primary_link?.url && !content.profile.primary_link.label) {
+    content.profile.primary_link.label = 'Visit site';
+  }
   const { ok, errors } = validateRoom(content);
-  if (!ok) { toast(`Fix first: ${errors[0]}`); return false; }
+  if (!ok) {
+    if (errors[0]?.startsWith('profile')) { tab = 'profile'; paintSide(); }
+    toast(`Fix first: ${errors[0]}`);
+    return false;
+  }
+  persistLocalDraft();
   try {
     let r;
     if (!roomInfo) { r = await post('/api/rooms', { content }); }
@@ -439,25 +597,28 @@ async function save() {
     const rooms = await get('/api/rooms/mine'); roomInfo = rooms[0];
     const v = await get(`/api/rooms/${roomInfo.room_id}/version`); roomInfo.latest = v.version;
     saved = JSON.stringify(content);
-    toast(`Saved private draft v${r.version}`);
-    paintStatus();
+    clearLocalDraft();
+    toast(`Saved private draft v${r.version} on server ✓`);
+    paintSide(); paintIssues(); paintStatus(); paintGateBanner();
     return true;
   } catch (x) {
-    if (x.status === 402 || x.status === 403) toast(`${x.message} Finish the steps on your account page first.`, 5000);
+    if (x.status === 401) { toast('Session expired — your room edits are saved locally. Please sign in again.'); setTimeout(() => { location.href = '/account'; }, 1200); }
+    else if (x.status === 402 || x.status === 403) { paintGateBanner(); toast(`${x.message} Saved locally so nothing is lost.`, 5500); }
     else toast(errText(x), 5000);
     return false;
   }
 }
 async function submit() {
+  if (!content.profile?.name?.trim()) content.profile.name = `${me.user.display_name || me.user.username}'s Studio`.slice(0, 48);
   const s = validateRoom(content, { forSubmit: true });
-  if (!s.ok) { tab = s.errors.some(e => e.startsWith('profile')) ? 'profile' : 'object'; paintSide(); paintIssues(); toast(`Before review: ${s.errors[0]}`, 4000); return; }
+  if (!s.ok) { tab = s.errors.some(e => e.startsWith('profile')) ? 'profile' : 'object'; paintSide(); paintIssues(); toast(`Fill before review: ${s.errors[0]}`, 4500); return; }
   if (!dirty() && roomInfo?.latest?.status === 'submitted') { toast('This version is already waiting for review.'); return; }
   if ((dirty() || !roomInfo || roomInfo.latest?.status !== 'draft') && !(await save())) return;
   try {
     await post(`/api/rooms/${roomInfo.room_id}/submit`);
     const v = await get(`/api/rooms/${roomInfo.room_id}/version`); roomInfo.latest = v.version;
     paintStatus();
-    toast('Sent to review. The public keeps seeing your approved version until an admin approves this one.', 5000);
+    toast('Submitted for review ✓ Visitors keep seeing any approved version until an admin approves this one.', 5000);
   } catch (x) { toast(errText(x), 5000); }
 }
 

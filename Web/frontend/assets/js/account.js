@@ -186,6 +186,8 @@ function stepBuild(e, room) {
   }
   return h('div', { class: `step ${room ? 'done' : ''} ${locked ? 'locked' : ''}` }, h('h3', {}, 'Build your room'),
     h('p', { class: 'muted' }, 'Every route creates a private draft. Nothing goes public until an admin approves it.'),
+    h('div', { class: 'row', style: 'margin:8px 0 12px' },
+      h('a', { class: `btn primary ${locked ? 'disabled' : ''}`, href: locked ? undefined : '/builder', 'aria-disabled': String(locked), onclick: (ev) => { if (locked) { ev.preventDefault(); toast('Complete steps 1–3 above first (or click "Test key & unlock Step 4")'); } } }, room ? '✦ Edit in 3D Room Builder →' : '✦ Open 3D Room Builder →')),
     h('ol', {},
       h('li', {}, h('b', {}, 'Agent (MCP or API key): '), 'ask your agent to build the room. It reads the template and art guidelines itself.'),
       h('li', {}, h('b', {}, 'Web builder: '), h('a', { href: '/builder' }, 'open the room builder'), ' to place furniture on the 12 × 12 grid.'),
