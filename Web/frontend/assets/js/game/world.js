@@ -487,7 +487,7 @@ export function createWorld(container, opts = {}) {
       if (ray.ray.intersectBox(tmpBox, hitP)) { const d = hitP.distanceTo(ray.ray.origin) - 2; if (d < bd) { bd = d; best = { b, npc: true, p: hitP.clone() }; } }
     }
     if (mode === 'walk') for (const n of npcs) { if (!n.name || !n.char.root.visible) continue; const p = n.char.root.position; tmpBox.min.set(p.x - 0.6, p.y, p.z - 0.6); tmpBox.max.set(p.x + 0.6, p.y + 2, p.z + 0.6); if (ray.ray.intersectBox(tmpBox, hitP)) { const d = hitP.distanceTo(ray.ray.origin) - 2; if (d < bd) { bd = d; best = { n, p: hitP.clone() }; } } }
-    if (mode === 'map') for (const c of civicMapPick) {
+    if (mode === 'map' || mode === 'walk') for (const c of civicMapPick) {
       tmpBox.min.set(c.x - 5.4, c.y, c.z - 5.4); tmpBox.max.set(c.x + 5.4, c.y + 8.6, c.z + 5.4);
       if (ray.ray.intersectBox(tmpBox, hitP)) { const d = hitP.distanceTo(ray.ray.origin); if (d < bd) { bd = d; best = { civic: c, p: hitP.clone() }; } }
     }
@@ -540,7 +540,16 @@ export function createWorld(container, opts = {}) {
       const b = hit.b, d = Math.hypot(st.x - b.npc.x, st.z - b.npc.z), dDoor = Math.hypot(st.x - b.door.x, st.z - b.door.z);
       if (hit.npc) { if (d < 3.4) { talkTo(b); return; } st.target = { x: b.door.x + (b.npc.x - b.door.x) * 0.4, z: b.door.z + (b.npc.z - b.door.z) * 0.4, then: b }; ping(st.target.x, st.target.z); return; }
       if (dDoor < 3.4) { enterBuilding(b); return; }
+      onSelect(b.room, b);
       st.target = { x: b.door.x, z: b.door.z, thenEnter: b }; ping(st.target.x, st.target.z); return;
+    }
+    if (hit?.civic) {
+      const c = hit.civic;
+      const dDoor = c.door ? Math.hypot(st.x - c.door.x, st.z - c.door.z) : 999;
+      if (dDoor < 3.4 && c.door) { enterDoor(c.door); return; }
+      onSelect(null, c);
+      if (c.door) { st.target = { x: c.door.x, z: c.door.z }; ping(c.door.x, c.door.z); }
+      return;
     }
     if (hit?.plot) { onPlot(hit.plot); return; }
     const g = groundHit(e, st.y);
@@ -597,6 +606,7 @@ export function createWorld(container, opts = {}) {
     scene.remove(player.root); I.scene.add(player.root);
     st.x = I.spawn.x; st.z = I.spawn.z; st.y = 0; st.vy = 0; st.face = I.spawn.face; st.target = null; st.sit = null; st.swim = false;
     st.yaw = Math.PI * 0.18; st.pitch = 0.78; st.dist = Math.max(I.W, I.D) * 0.95 + 2;
+    blend = null; camera = persp; persp.fov = 50; persp.updateProjectionMatrix();
     mode = 'inside'; container.dataset.mode = 'inside'; warp = 0.15; insideCam(0, true); onSound('door'); onInside(I); onMode('inside');
   }
   function exitInside(toGallery = false) {
@@ -1002,6 +1012,7 @@ export function createWorld(container, opts = {}) {
 
     // camera
     if (mode === 'walk') { camera = persp; walkCam(dt, false); }
+    else if (mode === 'inside') { camera = persp; }
     else if (mode === 'map') { camera = ortho; mapCam(dt); }
     else if (mode === 'ride') { camera = persp; rideCam(dt); }
     else if (mode === 'ext') { camera = ext.camera || persp; }
@@ -1258,6 +1269,35 @@ export function createWorld(container, opts = {}) {
       setSea(rough, rain) { waterU.rough.value = rough; waterU.rainK.value = rain; },
     },
     liftInfo() { return { tagged: liftCenters.tagged, centers: liftCenters.length, id: LIFT.id.value, amt: +LIFT.amt.value.toFixed(3) }; },
+    applyWorldEdits(edits) {
+      if (!edits) return;
+      if (edits.settings?.environment?.time_mode) {
+        const tm = edits.settings.environment.time_mode;
+        if (tm === 'day') hourLock = 12; else if (tm === 'sunset') hourLock = 18.4; else if (tm === 'night') hourLock = 22.5; else hourLock = null;
+        applyTime(true);
+      }
+      if (!scene.userData.aiEditsGrp) { scene.userData.aiEditsGrp = new THREE.Group(); scene.add(scene.userData.aiEditsGrp); }
+      const g = scene.userData.aiEditsGrp; g.clear();
+      for (const p of edits.props || []) {
+        let obj; const c = p.color || '#7EE04A';
+        if (p.kind === 'palm') obj = P.palm();
+        else if (p.kind === 'lamp') obj = P.lamp();
+        else if (p.kind === 'bench') obj = P.bench(p.rotation || 0);
+        else if (p.kind === 'table') obj = P.umbrellaTable(c);
+        else if (p.kind === 'flower_bed') obj = P.planter(2.4, 1.2, 42);
+        else { obj = new THREE.Group(); obj.add(mesh(G.box(1.4, 0.8, 1.4), c, 0, 0.4, 0), mesh(G.cyl(0.25, 0.35, 1.8, 8), '#F7F3EA', 0, 1.4, 0)); }
+        const gy = gen.groundAt(p.x, p.z, 20) ?? 0;
+        obj.position.set(p.x, gy, p.z); obj.rotation.y = p.rotation || 0; obj.scale.setScalar(p.scale || 1);
+        g.add(obj);
+      }
+      for (const n of edits.npcs || []) {
+        if (npcs.some(x => x.id === n.id)) continue;
+        const ch = createCharacter(npcOutfit(n.id, n.accent || '#7EE04A', n.role), { detail: 'lo' });
+        const gy = gen.groundAt(n.x, n.z, 20) ?? 0;
+        ch.root.position.set(n.x, gy + 0.08, n.z); scene.add(ch.root);
+        npcs.push({ id: n.id, name: n.name, job: n.role, customLine: n.line, char: ch, y: gy, vx: 0, vz: 0, tx: n.x, tz: n.z, wait: 2, baseRy: 0, sp: 1.2, ph: 0, mode: 'stand' });
+      }
+    },
     stats() { const i = renderer.info.render; return { fps, calls: i.calls, tris: i.triangles, quality, hour: hourNow().toFixed(1), npcs: npcs.filter(n => n.char.root.visible).length, res: Math.round(resScale * 100) + '%' }; },
     dispose() { cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('keydown', onKeyDown); removeEventListener('keyup', onKeyUp); removeEventListener('blur', onBlur); renderer.dispose(); renderer.forceContextLoss(); container.replaceChildren(); },
   };

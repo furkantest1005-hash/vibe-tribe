@@ -98,12 +98,19 @@ function stepConnect(e) {
     fill(body, routeTab === 'mcp' ? mcpPanel() : keyPanel());
   };
   paint();
-  return h('div', { class: `step ${e.connected ? 'done' : ''} ${locked ? 'locked' : ''}` }, h('h3', {}, 'Connect your AI agent'),
-    h('p', { class: 'muted' }, 'All three build routes unlock after a real connection: your agent must make at least one authenticated call.'),
+  const toolSummary = h('details', { style: 'margin-top:10px;background:#fff;border:2px solid var(--ink);border-radius:8px;padding:8px 10px' },
+    h('summary', { style: 'cursor:pointer;font-weight:700' }, '✨ 40 MCP & API-Key AI tools unlocked automatically (World, Cities, Exteriors & Rooms)'));
+  get('/api/mcp/tools').then(d => {
+    const list = h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:4px 10px;margin-top:8px;font-size:12px' },
+      ...(d.tools || []).map(t => h('div', { title: t.description }, h('code', {}, t.name))));
+    toolSummary.append(list);
+  }).catch(() => {});
+  return h('div', { class: `step ${e.connected ? 'done' : ''} ${locked ? 'locked' : ''}` }, h('h3', {}, 'Connect your AI agent (40 Tools)'),
+    h('p', { class: 'muted' }, 'Connect via MCP or API Key to unlock all 3 build routes + 40 live AI tools for rooms, building exteriors, cities, props, NPCs & events.'),
     e.connections.length
       ? h('ul', {}, ...e.connections.map(c => h('li', {}, h('b', {}, c.method === 'mcp' ? `MCP · ${c.agent_name || 'agent'}` : 'API key'), h('span', { class: 'muted' }, ` · last seen ${c.last_seen_at.replace('T', ' ').slice(0, 16)}`))))
       : h('div', { class: 'row', style: 'margin:6px 0 10px' }, h('span', { class: 'pill-status', style: 'color:#B07F1B' }, 'Waiting for your agent’s first call'), h('button', { class: 'btn small', disabled: locked, onclick: () => load().catch(() => {}) }, 'Check status')),
-    tabs, body);
+    tabs, body, toolSummary);
 }
 
 function mcpPanel() {

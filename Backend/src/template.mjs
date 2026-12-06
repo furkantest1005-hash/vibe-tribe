@@ -79,6 +79,10 @@ export const CATALOG = {
 
 export const INTERACTIONS = ['none', 'open_profile', 'open_link', 'show_text', 'play_animation'];
 
+export const EXTERIOR_STYLES = ['auto', 'studio', 'workshop', 'agency', 'gallery', 'library', 'tower', 'clubhouse', 'aframe', 'gym', 'hangar', 'clocktower', 'kiosk'];
+export const EXTERIOR_ROOFS = ['auto', 'flat', 'pitched', 'terrace', 'garden', 'dome', 'glass'];
+export const EXTERIOR_FEATURES = ['awning', 'balcony', 'rooftop_garden', 'neon_sign', 'planters', 'bunting', 'patio_tables', 'solar_panels', 'flag', 'fountain', 'bike_rack', 'string_lights'];
+
 export const PNG_SPEC = {
   formats: ['PNG with alpha channel (RGBA, grey+alpha, or palette with tRNS)'],
   sizes: [{ w: 1024, h: 1024, scale: 1 }, { w: 2048, h: 2048, scale: 2 }],

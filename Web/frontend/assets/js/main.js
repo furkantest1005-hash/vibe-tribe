@@ -56,6 +56,13 @@ function setOutfit(patch) { P.save.outfit = patch ? { ...(P.save.outfit || {}), 
 async function boot() {
   [me, data] = await Promise.all([get('/api/me').catch(() => ({ user: null })), get('/api/world')]);
   if (me.user) get('/api/rooms/mine').then(r => { mySlugs = new Set((Array.isArray(r) ? r : r.rooms || []).map(x => x.slug)); }).catch(() => {});
+  if (data?.my_preview?.length) {
+    const bySlug = new Map((data.rooms || []).map(r => [r.slug, r]));
+    for (const pr of data.my_preview) bySlug.set(pr.slug, pr);
+    data.rooms = [...bySlug.values()];
+    const occ = new Set(data.rooms.map(r => `${r.gx},${r.gy}`));
+    if (data.free_cells) data.free_cells = data.free_cells.filter(c => !occ.has(`${c.gx},${c.gy}`));
+  }
   buildShell();
   W = createWorld(els.worldLayer, {
     world: data, outfit: curOutfit(),
@@ -68,13 +75,27 @@ async function boot() {
   });
   window.__vt = W; // handy for debugging in the console
   window.__audio = audio;
+  if (data?.world_edits) {
+    W.applyWorldEdits?.(data.world_edits);
+    if (data.world_edits.settings?.announcement?.message) {
+      setTimeout(() => toast(`📢 ${data.world_edits.settings.announcement.message}`, 6000), 1500);
+    }
+  }
   S = startSystems(); W.S = S;
   W.setCoinState(P.save.coinState); W.setPickupsTaken(P.save.pickups);
   GUI.initGui({ W, layer: els.devices, data: () => data, me, openProfile, walkTo: (slug) => { if (W.inside) W.exitInside(); W.walkTo(slug); setModeUi(); }, setOutfit, outfit: curOutfit, baseOutfit, travel, setNight, onChange: () => { paintRail(); paintPrompts(); } });
   paintRail(); paintHud();
   const deep = location.pathname.match(/^\/vibe\/p\/([^/]+)\/?$/);
+  const focusSlug = params.get('focus');
   // a shared link (brief p.6): the map opens centred on that room, with its profile on top
-  if (deep || params.has('skip')) { enter(true); if (deep) { W.setMode('map', { instant: true }); setModeUi(); openProfile(decodeURIComponent(deep[1]), { push: false }); } }
+  if (deep || params.has('skip')) {
+    enter(true);
+    if (deep) { W.setMode('map', { instant: true }); setModeUi(); openProfile(decodeURIComponent(deep[1]), { push: false }); }
+    else if (focusSlug) {
+      const targetRoom = data?.rooms?.find(r => r.slug === focusSlug);
+      if (targetRoom) { W.setMode('map', { instant: true }); setModeUi(); W.focusRoom(focusSlug); showRoomCard(targetRoom); }
+    }
+  }
   else { els.hud.classList.add('hidden'); playIntro({ root: document.body, world: W, onStart: (o) => { enter(false); if (o?.film) setTimeout(() => islandFilm('intro'), 1200); } }); }
   addEventListener('popstate', () => {
     const m = location.pathname.match(/^\/vibe\/p\/([^/]+)/);
@@ -724,18 +745,54 @@ function toggleEmotes() {
 }
 
 // ------------------------------------------------------------------ map cards & hover popup
+const CIVIC_INFO = {
+  mart: { icon: '🛒', type: 'Supermarket & Supply Shop', desc: 'Corner market stocked with energy snacks, speed sodas, and Vibe Tribe supplies.' },
+  cafe: { icon: '☕', type: 'Street Café & Espresso Bar', desc: 'Cozy neighborhood coffee shop with umbrella terrace seating and baristas inside.' },
+  townhall: { icon: '🏛️', type: 'City Hall & Civic Center', desc: 'The Mayor’s headquarters overlooking Tribe Square. Grab city tours and quest updates inside.' },
+  cinema: { icon: '🎬', type: 'Indie Theater & Screening Room', desc: 'Movie theater playing animated island reels and live showcase films.' },
+  library: { icon: '📚', type: 'Public Library & Archive', desc: 'Multi-story reading hall filled with lore tablets, history bookshelves, and study desks.' },
+  arcade: { icon: '🕹️', type: 'Retro Arcade Hall', desc: 'Neon game parlor packed with interactive arcade cabinets and playable mini-games.' },
+  bakery: { icon: '🥐', type: 'Artisan Bakery', desc: 'Warm oven bakery serving fresh pastries, sourdough loaves, and sweet treats.' },
+  post: { icon: '📮', type: 'Central Post Office', desc: 'Island dispatch & mail sorting station connecting packages across every district.' },
+  police: { icon: '🚓', type: 'Vibe PD · Police Headquarters', desc: 'Law enforcement station with dispatch desk, cruiser parked out front, and Officer Kate.' },
+  hospital: { icon: '🏥', type: 'Medical Clinic & ER', desc: 'Island hospital staffed by Dr. Maya with medical bays, ambulance, and CPR training minigame.' },
+  prison: { icon: '🔒', type: 'Ironrock Correctional Facility', desc: 'Island prison featuring Cellblock A, security roster desk, mess hall, and yard.' },
+  review: { icon: '⚖️', type: 'Vibe Review Hall & Jury', desc: 'Where submitted member studios are reviewed before joining the public plaza.' },
+  lighthouse: { icon: '🚨', type: 'Coastal Lighthouse', desc: 'Historic sea beacon with spiral stairs leading up to a panoramic viewing gallery.' },
+  terminal: { icon: '⛴️', type: 'Harbour Ferry Terminal', desc: 'Waterfront passenger terminal for ferry routes connecting the archipelago islands.' },
+  skyport: { icon: '✈️', type: 'Tribe Skyport Terminal', desc: 'Passenger departure lounge beside the runway for scenic propeller flights.' },
+  hangar: { icon: '🛩️', type: 'Aircraft Hangar & Charter Bay', desc: 'Twin-bay aviation hangar where island aircraft, jets, and helicopters are maintained.' },
+  hotel: { icon: '🏨', type: 'Island Resort Hotel', desc: 'Boutique hospitality lodge with reception counter, suites, and lounge seating.' },
+  hostel: { icon: '🛏️', type: 'Backpacker Hostel', desc: 'Relaxed traveler bunkhouse on the island trails.' },
+  surf: { icon: '🏄', type: 'Surf Shack & Board Shop', desc: 'Beachfront surf shop stocked with wave boards, gear, and Sunset Beach guides.' },
+  gym: { icon: '🏋️', type: 'Athletic Fitness Studio', desc: 'Glass-walled training gym with treadmills, free weights, and hydration bar.' },
+  diner: { icon: '🍔', type: 'Classic Island Diner', desc: 'Retro booth diner serving burgers, fries, and milkshakes.' },
+  workshop: { icon: '🔧', type: 'Maker Workshop & Garage', desc: 'Craft studio packed with workbenches, electronics rigs, and maker prototypes.' },
+  yachtclub: { icon: '⛵', type: 'Palm Yacht Club & Marina Desk', desc: 'Waterfront clubhouse with sailboat charters and harbor lounge.' },
+  rocket: { icon: '🚀', type: 'Cape Launch Control Pad', desc: 'Aerospace launch complex preparing orbital missions.' },
+  mission: { icon: '🛰️', type: 'Space Mission Control', desc: 'Telemetry control room monitoring Cape launches and deep-space flights.' },
+  petshop: { icon: '🐶', type: 'Companion Pet Shop', desc: 'Friendly animal boutique where dogs, bowls, and treats await visitors.' },
+  dive: { icon: '🤿', type: 'Dive Station & Reef Outpost', desc: 'Coastal diving center for coral reef gear and underwater tours.' },
+  cottage: { icon: '🏡', type: 'Pine Trail Cottage', desc: 'Warm wooden countryside cabin tucked into Whispering Pines.' },
+  farmhouse: { icon: '🌾', type: 'Windmill Farmhouse', desc: 'Rural homestead overseeing fields, sheep, and balloon launches.' },
+  barn: { icon: '🚜', type: 'Red Timber Barn', desc: 'Harvest barn with hay bales and farm animals nearby.' },
+  cabin: { icon: '🪵', type: 'Woodland Ranger Cabin', desc: 'Cozy log cabin overlooking the forest trails.' },
+};
+
 function showMapHover(info) {
   if (!els.mapTip) return;
   if (!info || W?.mode !== 'map' || (!info.b && !info.civic && !info.plot)) { els.mapTip.classList.add('hidden'); return; }
   const p = W.playerPos();
   if (info.b) {
     const r = info.b.room, d = Math.round(Math.hypot(info.b.x - p.x, info.b.z - p.z));
-    els.mapTip.innerHTML = `<div style="color:#7EE04A">${r.name}</div><div style="opacity:.82;font-weight:600">${r.content?.profile?.category || 'Room'} · ${r.votes?.net ?? 0} votes · ${d}m</div><div style="color:#7EE8FF;font-size:10.5px;margin-top:2px">Click to zoom & inspect · Click again to enter room</div>`;
+    const st = info.b.built?.style || r.content?.room?.exterior?.style || 'studio';
+    els.mapTip.innerHTML = `<div style="color:#7EE04A">${r.name}</div><div style="opacity:.82;font-weight:600">${r.content?.profile?.category || 'Member Studio'} · ${st} · ${r.votes?.net ?? 0} votes · ${d}m</div><div style="color:#7EE8FF;font-size:10.5px;margin-top:2px">Click to zoom & inspect · Click again to enter</div>`;
   } else if (info.civic) {
     const c = info.civic, d = Math.round(Math.hypot(c.x - p.x, c.z - p.z));
-    els.mapTip.innerHTML = `<div style="color:#F2C06B">${c.name}</div><div style="opacity:.82;font-weight:600">Civic Hub · ${d}m away</div><div style="color:#7EE8FF;font-size:10.5px;margin-top:2px">Click to focus · Click again to enter</div>`;
+    const ci = CIVIC_INFO[c.kind];
+    els.mapTip.innerHTML = `<div style="color:#F2C06B">${ci ? `${ci.icon} ` : ''}${c.name}</div><div style="opacity:.82;font-weight:600">${ci ? ci.type : 'Public Building'} · ${d}m away</div><div style="color:#7EE8FF;font-size:10.5px;margin-top:2px">Click for details · Click again to enter</div>`;
   } else if (info.plot) {
-    els.mapTip.innerHTML = `<div style="color:#7EE04A">OPEN BUILDING PLOT</div><div style="opacity:.82;font-weight:600">Cell ${info.plot.gx}, ${info.plot.gy} · Click to claim</div>`;
+    els.mapTip.innerHTML = `<div style="color:#7EE04A">🏗️ OPEN BUILDING PLOT</div><div style="opacity:.82;font-weight:600">Cell ${info.plot.gx}, ${info.plot.gy} · Click to open your studio here</div>`;
   }
   els.mapTip.style.left = `${Math.min(innerWidth - 260, info.clientX + 16)}px`;
   els.mapTip.style.top = `${Math.min(innerHeight - 95, info.clientY + 14)}px`;
@@ -749,12 +806,17 @@ function showRoomCard(room, b) {
   const getBm = () => { try { return new Set(JSON.parse(localStorage.getItem(bmKey) || '[]')); } catch { return new Set(); } };
   const bm = getBm();
   const isLive = room.slug === 'tommyyipxyz' || room.content?.room?.sign_text?.includes('ON AIR');
+  const styleLabel = bObj?.built?.style || room.content?.room?.exterior?.style || 'studio';
+  const propCount = room.content?.room?.objects?.length || 0;
+  const previewTag = room.owner_preview ? ` · ${room.preview_status === 'submitted' ? '⏳ Your Submitted Preview' : '📝 Your Draft Preview'}` : '';
   hideCard(true);
   fill(els.card, h('button', { class: 'x', 'aria-label': 'Close', onclick: () => hideCard() }, '×'),
-    h('header', { style: `--accent:${accent}` }, pixelCanvas(room.name.slice(0, 22), 3, { color: '#FFFFFF', shadow: '#1F2630', outline: '#1F2630' }), h('small', {}, `${p.category || 'Member room'}${isLive ? ' · ● ON AIR' : ''}`)),
-    h('div', { class: 'body' }, h('p', {}, p.tagline || ''),
-      h('p', { class: 'muted', style: 'font-size:12.5px' }, `${room.votes?.net ?? 0} net votes · ${room.votes?.tiles || 1} floor${(room.votes?.tiles || 1) > 1 ? 's' : ''} · ${dist}m away · ${etaText(dist)}`),
-      mySlugs.has(room.slug) ? h('p', { class: 'muted', style: 'font-size:12.5px;color:#2FA394;font-weight:800' }, 'This is your room. Edit it in the builder: changes go to review as a new version.') : null,
+    h('header', { style: `--accent:${accent}` }, pixelCanvas(room.name.slice(0, 22), 3, { color: '#FFFFFF', shadow: '#1F2630', outline: '#1F2630' }), h('small', {}, `${p.category || 'Member Studio'} · ${styleLabel} building${isLive ? ' · ● ON AIR' : ''}${previewTag}`)),
+    h('div', { class: 'body' },
+      p.tagline ? h('p', { style: 'font-weight:700;margin-bottom:4px' }, p.tagline) : null,
+      p.story ? h('p', { class: 'muted', style: 'font-size:12.5px;margin-top:0' }, p.story.slice(0, 140) + (p.story.length > 140 ? '…' : '')) : null,
+      h('p', { class: 'muted', style: 'font-size:12px' }, `Cell (${room.gx}, ${room.gy}) · ${room.votes?.net ?? 0} votes · ${room.votes?.tiles || 1} floor${(room.votes?.tiles || 1) > 1 ? 's' : ''} · ${propCount} props inside · ${dist}m away`),
+      (mySlugs.has(room.slug) || room.owner_preview) ? h('p', { class: 'muted', style: 'font-size:12.5px;color:#2FA394;font-weight:800' }, room.owner_preview ? '★ Live preview of your latest Room Builder design! Step inside or edit any time.' : 'This is your studio. Edit interior & exterior in the builder.') : null,
       h('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px' },
         bObj ? h('button', { class: 'btn-game go', onclick: () => { hideCard(); W.enterBuilding?.(bObj); setModeUi(); } }, '🚪 Enter Room') : null,
         h('button', { class: 'btn-game', onclick: () => { hideCard(); if (bObj) { S?.atlas?.travel ? S.atlas.travel({ name: room.name, x: bObj.door.x, z: bObj.door.z + 2, face: 0 }) : W.teleport(bObj.door.x, bObj.door.z + 2); } } }, '⚡ Teleport'),
@@ -800,14 +862,15 @@ function showQr(url, title) {
 }
 function showCivicCard(civic) {
   const dist = Math.round(Math.hypot(civic.x - W.playerPos().x, civic.z - W.playerPos().z));
+  const info = CIVIC_INFO[civic.kind] || { icon: '🏢', type: 'Public Civic Building', desc: `Visit ${civic.name} inside the 3D world to explore its interactive interior and talk with staff.` };
   hideCard(true);
   fill(els.card, h('button', { class: 'x', 'aria-label': 'Close', onclick: () => hideCard() }, '×'),
-    h('header', { style: `--accent:${civic.door?.accent || '#F2C06B'}` }, pixelCanvas(civic.name.slice(0, 22), 3, { color: '#FFFFFF', shadow: '#1F2630', outline: '#1F2630' }), h('small', {}, `Civic Hub · ${dist}m away · ${etaText(dist)}`)),
+    h('header', { style: `--accent:${civic.door?.accent || '#F2C06B'}` }, pixelCanvas(civic.name.slice(0, 22), 3, { color: '#FFFFFF', shadow: '#1F2630', outline: '#1F2630' }), h('small', {}, `${info.icon} ${info.type} · ${dist}m · ${etaText(dist)}`)),
     h('div', { class: 'body' },
-      h('p', {}, `Fast travel straight to ${civic.name}, step inside its interactive interior, or mark it on your GPS radar.`),
+      h('p', { style: 'font-weight:600' }, info.desc),
       h('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px' },
-        h('button', { class: 'btn-game go', onclick: () => { hideCard(); const d = civic.door; S?.atlas?.travel ? S.atlas.travel({ name: civic.name, x: d.x, z: d.z, face: d.ry || 0 }) : W.teleport(d.x, d.z); } }, '⚡ Teleport'),
-        h('button', { class: 'btn-game', onclick: () => { hideCard(); W.setMode('walk', { instant: true }); W.enterDoor?.(civic.door); } }, '🚪 Enter Inside'),
+        h('button', { class: 'btn-game go', onclick: () => { hideCard(); W.setMode('walk', { instant: true }); W.enterDoor?.(civic.door); setModeUi(); } }, '🚪 Enter Inside'),
+        h('button', { class: 'btn-game', onclick: () => { hideCard(); const d = civic.door; S?.atlas?.travel ? S.atlas.travel({ name: civic.name, x: d.x, z: d.z, face: d.ry || 0 }) : W.teleport(d.x, d.z); } }, '⚡ Teleport'),
         h('button', { class: 'btn-game', title: 'Walk there on foot (auto-walk, any key takes over)', onclick: () => { hideCard(); W.walkToXZ?.(civic.door.x + Math.sin(civic.door.ry || 0) * 1.5, civic.door.z + Math.cos(civic.door.ry || 0) * 1.5); setModeUi(); } }, '🚶 Walk there'),
         h('button', { class: 'btn-game', onclick: () => { GUI.setWaypoint({ x: civic.x, z: civic.z, label: civic.name }); paintQuests(); toast(`GPS Waypoint: ${civic.name}`); } }, '🧭 Set GPS'),
         ...travelBtns(civic.door.x, civic.door.z, civic.name),

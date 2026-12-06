@@ -303,3 +303,51 @@ test('stream session broker: allocate, heartbeat with pose, resume, close', asyn
   r = await c.req('DELETE', `/api/stream/session/${id}`);
   assert.equal(r.body.ok, true);
 });
+
+test('MCP 40 tools, world/city/exterior editing, and owner_preview visibility on submit', async () => {
+  const c2 = new Client();
+  let r = await c2.req('POST', '/api/auth/register', { body: { username: 'builder2', email: 'b2@example.test', password: 'Password123!', display_name: 'Builder Two' } });
+  assert.equal(r.status, 201);
+  await c2.req('POST', '/api/membership/join', { body: {} });
+  await c2.req('POST', '/api/payments/listing', { body: { confirm: true } });
+  const k2 = (await c2.req('POST', '/api/keys', { body: { label: 'mcp40' } })).body.key;
+  const H = { authorization: `Bearer ${k2}` };
+
+  // tools/list returns all 40 tools
+  r = await c2.req('POST', '/mcp', { headers: H, body: { jsonrpc: '2.0', id: 1, method: 'tools/list' } });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.result.tools.length, 40, 'exposes exactly 40 MCP tools');
+
+  // /api/mcp/tools matches
+  const tMeta = await c2.req('GET', '/api/mcp/tools');
+  assert.equal(tMeta.body.count, 40);
+
+  // apply_room_preset -> customize_building_exterior -> submit_for_review -> owner sees building on /api/world.my_preview
+  r = await c2.req('POST', '/mcp', { headers: H, body: { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'apply_room_preset', arguments: { preset: 'cyber_hq' } } } });
+  assert.equal(r.body.result.isError, false);
+  r = await c2.req('POST', '/mcp', { headers: H, body: { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'customize_building_exterior', arguments: { style: 'tower', roof: 'garden', features: ['neon_sign', 'rooftop_garden', 'solar_panels'], glow_color: '#FF5A8A' } } } });
+  assert.equal(r.body.result.isError, false);
+  assert.equal(r.body.result.structuredContent.exterior.style, 'tower');
+
+  r = await c2.req('POST', '/mcp', { headers: H, body: { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'submit_for_review', arguments: {} } } });
+  assert.equal(r.body.result.structuredContent.status, 'submitted');
+
+  // Owner sees their submitted building in /api/world.my_preview immediately!
+  const ownerWorld = (await c2.req('GET', '/api/world')).body;
+  assert.ok(ownerWorld.my_preview?.length === 1, 'owner sees submitted room preview immediately');
+  assert.equal(ownerWorld.my_preview[0].content.room.exterior.style, 'tower');
+
+  // Edit city, environment, prop, NPC and event via MCP tools
+  await c2.req('POST', '/mcp', { headers: H, body: { jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'update_city_district', arguments: { district_id: 'festival', name: 'Neon Festival Isle', accent: '#FF5A8A' } } } });
+  await c2.req('POST', '/mcp', { headers: H, body: { jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'place_world_prop', arguments: { kind: 'palm', x: 12, z: 14, label: 'AI Palm' } } } });
+  await c2.req('POST', '/mcp', { headers: H, body: { jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name: 'spawn_world_npc', arguments: { name: 'NOVA', role: 'guide', x: 5, z: 15, line: 'Hello from MCP!' } } } });
+  await c2.req('POST', '/mcp', { headers: H, body: { jsonrpc: '2.0', id: 8, method: 'tools/call', params: { name: 'manage_city_event', arguments: { action: 'create', title: 'HACKATHON DEMO', district: 'main' } } } });
+  await c2.req('POST', '/mcp', { headers: H, body: { jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name: 'set_world_environment', arguments: { time_mode: 'sunset', weather: 'clear' } } } });
+
+  const wAfter = (await new Client().req('GET', '/api/world')).body;
+  assert.equal(wAfter.world_edits.districts.find(d => d.id === 'festival')?.name, 'Neon Festival Isle');
+  assert.ok(wAfter.world_edits.props.some(p => p.label === 'AI Palm'));
+  assert.ok(wAfter.world_edits.npcs.some(n => n.name === 'NOVA'));
+  assert.ok(wAfter.world_edits.events.some(e => e.title === 'HACKATHON DEMO'));
+  assert.equal(wAfter.world_edits.settings.environment.time_mode, 'sunset');
+});

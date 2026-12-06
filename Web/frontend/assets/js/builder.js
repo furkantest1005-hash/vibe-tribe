@@ -2,7 +2,7 @@
 // The iso grid uses the PNG template geometry (cell = 37.33 x 18.67 px half-diagonals), so it lines up with the 3D preview
 // (orthographic, yaw 45°, pitch 30°) and with agent-made PNGs.
 import { get, post, put, toast, errText, h, $, fill } from './api.js';
-import { CATALOG, INTERACTIONS, FOOTPRINT, SCHEMA_ID } from '/shared/template.mjs';
+import { CATALOG, INTERACTIONS, FOOTPRINT, SCHEMA_ID, EXTERIOR_STYLES, EXTERIOR_ROOFS, EXTERIOR_FEATURES } from '/shared/template.mjs';
 import { validateRoom } from '/shared/validate.mjs';
 import { mountRoomPreview } from './room3d.js';
 
@@ -153,15 +153,58 @@ async function boot() {
     const loc = readLocalDraft();
     content = loc?.content || {
       schema: SCHEMA_ID,
-      profile: { name: `${me.user.display_name || me.user.username}'s Room`.slice(0, 48), tagline: '', story: '' },
-      room: { ...structuredClone(ROOM_PRESETS.ai_lab), label: undefined },
+      profile: {
+        name: `${me.user.display_name || me.user.username}'s Studio`.slice(0, 48),
+        tagline: 'Interactive 3D studio on Vibe Tribe.',
+        story: 'Welcome to our space! Click the mainframe inside to see our links, story and updates.',
+        category: 'Studio',
+        primary_link: { label: 'Visit Studio', url: location.origin },
+      },
+      room: { ...structuredClone(ROOM_PRESETS.ai_lab), exterior: { style: 'studio', roof: 'glass', features: ['neon_sign', 'planters'] } },
     };
     delete content.room.label;
     saved = '';
   }
-  content.profile ||= {}; content.room ||= {}; content.room.objects ||= []; content.room.theme ||= {};
+  content.profile ||= {}; content.room ||= {}; content.room.objects ||= []; content.room.theme ||= {}; content.room.exterior ||= {};
   layout();
   render();
+}
+
+let worldLinkEl = null, prevMode = 'inside';
+function duplicateSel() {
+  const o = byId(selected);
+  if (!o) return;
+  const d = def(o.type);
+  if (!d || o.type === 'mainframe') return toast('Cannot duplicate mainframe');
+  snapshot();
+  const cand = { ...structuredClone(o), id: newId(o.type) };
+  if (d.layer === 'wall') {
+    const k = o.wall === 'north' ? 'x' : 'y';
+    for (let pos = 0; pos <= 12 - d.w; pos++) {
+      cand[k] = pos;
+      if (!objectErrors([...objs(), cand], cand).length) { objs().push(cand); selected = cand.id; render(); return; }
+    }
+  } else {
+    for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) {
+      cand.x = x; cand.y = y;
+      if (!objectErrors([...objs(), cand], cand).length) { objs().push(cand); selected = cand.id; render(); return; }
+    }
+  }
+  toast('No free spot to duplicate');
+}
+function clearObjects() {
+  if (!confirm('Remove all furniture except the mainframe?')) return;
+  snapshot();
+  const mf = objs().find(x => x.type === 'mainframe');
+  content.room.objects = mf ? [mf] : [];
+  selected = null;
+  render();
+}
+function exportRoomJson() {
+  const blob = new Blob([JSON.stringify(content, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `${(content.profile?.name || 'room').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.json`;
+  a.click(); toast('Exported room JSON');
 }
 
 function layout() {
@@ -173,20 +216,36 @@ function layout() {
   sideBody = h('div', { class: 'tabbody' });
   gateBannerEl = h('div', { class: 'card hidden', style: 'margin:0 16px 0;padding:10px 14px;background:#FFF7DF;border:2px solid #1F2630;border-radius:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap' });
   const tabsEl = h('div', { class: 'tabs', role: 'tablist' });
-  const paintTabs = () => fill(tabsEl, ...[['object', 'Object'], ['profile', 'Profile'], ['look', 'Look']].map(([id, l]) => h('button', { role: 'tab', 'aria-selected': String(tab === id), onclick: () => { tab = id; paintTabs(); paintSide(); } }, l)));
+  const paintTabs = () => fill(tabsEl, ...[['object', 'Object'], ['exterior', 'Exterior'], ['look', 'Look'], ['profile', 'Profile']].map(([id, l]) => h('button', { role: 'tab', 'aria-selected': String(tab === id), onclick: () => {
+    tab = id;
+    if (id === 'exterior' && prevMode !== 'exterior') { prevMode = 'exterior'; preview3d?.setViewMode('exterior'); paintViewBtns(); }
+    else if ((id === 'object' || id === 'look') && prevMode !== 'inside') { prevMode = 'inside'; preview3d?.setViewMode('inside'); paintViewBtns(); }
+    paintTabs(); paintSide();
+  } }, l)));
   paintTabs();
-  const prevBox = h('div', { id: 'preview3d' }, h('span', { class: 'lbl' }, '3D preview · drag to orbit'));
+  const viewSwitch = h('div', { style: 'position:absolute;right:8px;top:6px;display:flex;gap:4px;z-index:2' });
+  function paintViewBtns() {
+    fill(viewSwitch,
+      h('button', { class: `btn small ${prevMode === 'inside' ? 'primary' : ''}`, style: 'padding:3px 8px;font-size:11px', onclick: () => { prevMode = 'inside'; preview3d?.setViewMode('inside'); paintViewBtns(); } }, '🛋 Inside 3D'),
+      h('button', { class: `btn small ${prevMode === 'exterior' ? 'primary' : ''}`, style: 'padding:3px 8px;font-size:11px', onclick: () => { prevMode = 'exterior'; preview3d?.setViewMode('exterior'); paintViewBtns(); } }, '🏠 Outside 3D'));
+  }
+  paintViewBtns();
+  const prevBox = h('div', { id: 'preview3d' }, h('span', { class: 'lbl' }, '3D preview'), viewSwitch);
   const tb = (label, fn, { title } = {}) => h('button', { class: 'btn small', onclick: fn, 'aria-label': `${label.slice(2)} (${title})`, title }, label);
   tplSelEl = h('select', { class: 'btn small', style: 'max-width:170px', 'aria-label': 'Apply starter room preset', onchange: (e) => {
     const k = e.target.value; if (!k || !ROOM_PRESETS[k]) return;
     const p = ROOM_PRESETS[k];
     snapshot();
-    content.room = { theme: { ...p.theme }, sign_text: p.sign_text, objects: structuredClone(p.objects) };
+    content.room = { ...content.room, theme: { ...p.theme }, sign_text: p.sign_text, objects: structuredClone(p.objects) };
     if (!content.profile.name?.trim()) content.profile.name = `${me.user.display_name || me.user.username}'s Studio`.slice(0, 48);
+    if (!content.profile.tagline?.trim()) content.profile.tagline = 'Interactive 3D studio on Vibe Tribe.';
+    if (!content.profile.story?.trim()) content.profile.story = 'Built in the Vibe Tribe 3D Room Builder. Explore inside and inspect our mainframe!';
+    if (!content.profile.primary_link?.url) content.profile.primary_link = { label: 'Visit Studio', url: location.origin };
     selected = null; tool = null; e.target.value = '';
     render();
     toast(`Applied "${p.label}" — customize & click Save draft!`);
   } }, h('option', { value: '' }, '✨ Starter presets…'), ...Object.entries(ROOM_PRESETS).map(([k, p]) => h('option', { value: k }, p.label)));
+  worldLinkEl = h('a', { class: `btn small ${roomInfo ? '' : 'hidden'}`, href: roomInfo ? `/?skip=1&focus=${encodeURIComponent(roomInfo.slug)}` : '/?skip=1', style: 'background:#E6FAF3' }, '🌍 View in World');
   fill(app,
     gateBannerEl,
     h('div', { class: 'bl' },
@@ -195,12 +254,13 @@ function layout() {
         h('div', { class: 'toolbar' },
           tplSelEl, h('span', { class: 'sep' }),
           tb('↶ Undo', undo, { title: 'Ctrl+Z' }), tb('↷ Redo', redo, { title: 'Ctrl+Y' }), h('span', { class: 'sep' }),
-          tb('⟳ Rotate', () => rotateSel(), { title: 'R' }), tb('✕ Delete', () => deleteSel(), { title: 'Delete' }), h('span', { class: 'sep' }),
+          tb('⟳ Rotate', () => rotateSel(), { title: 'R' }), tb('⧉ Duplicate', duplicateSel, { title: 'Duplicate selected object' }), tb('✕ Delete', () => deleteSel(), { title: 'Delete' }), tb('🧹 Clear', clearObjects, { title: 'Clear floor objects' }), tb('⬇ JSON', exportRoomJson, { title: 'Export room JSON' }), h('span', { class: 'sep' }),
           h('button', { class: 'btn small primary', onclick: save }, 'Save draft'),
           h('button', { class: 'btn small gold', onclick: submit }, 'Submit for review'),
+          worldLinkEl,
           statusEl),
         canvas,
-        h('div', { class: 'hint' }, 'Pick an object or Starter preset, then click a cell. Drag to move. ', h('kbd', {}, 'R'), ' rotate · ', h('kbd', {}, 'Del'), ' remove · ', h('kbd', {}, '←↑→↓'), ' nudge · ', h('kbd', {}, 'Ctrl+S'), ' save. Dark mat = entrance (keep clear).')),
+        h('div', { class: 'hint' }, 'Pick an object or Preset, then click a grid cell. Switch between ', h('b', {}, 'Inside 3D'), ' & ', h('b', {}, 'Outside 3D'), ' or open the ', h('b', {}, 'Exterior'), ' tab to customize the building from outside. ', h('kbd', {}, 'R'), ' rotate · ', h('kbd', {}, 'Del'), ' remove · ', h('kbd', {}, 'Ctrl+S'), ' save.')),
       h('div', { class: 'side' },
         h('section', { class: 'panel' }, prevBox, tabsEl, sideBody),
         issuesEl)));
@@ -480,8 +540,36 @@ function snapshotIfChanged() { const s = JSON.stringify(content); if (s !== last
 
 function paintSide() {
   if (tab === 'object') return paintObject();
+  if (tab === 'exterior') return paintExterior();
   if (tab === 'profile') return paintProfile();
   return paintLook();
+}
+
+function paintExterior() {
+  const ex = (content.room.exterior ||= {});
+  const featSet = new Set(ex.features || []);
+  const styleSel = h('select', { onchange: (e) => { ex.style = e.target.value; edited({ redraw3d: true }); } },
+    ...EXTERIOR_STYLES.map(s => h('option', { value: s, selected: (ex.style || 'auto') === s }, s === 'auto' ? 'Auto (match category)' : s.toUpperCase())));
+  const roofSel = h('select', { onchange: (e) => { ex.roof = e.target.value; edited({ redraw3d: true }); } },
+    ...EXTERIOR_ROOFS.map(r => h('option', { value: r, selected: (ex.roof || 'auto') === r }, r === 'auto' ? 'Auto (style default)' : r.toUpperCase())));
+  const floorSel = h('select', { onchange: (e) => { ex.preview_floors = Number(e.target.value); edited({ redraw3d: true }); } },
+    ...[1, 2, 3, 4].map(n => h('option', { value: String(n), selected: (ex.preview_floors || 1) === n }, `${n} Floor${n > 1 ? 's' : ''}`)));
+  const col = (k, label, defVal) => h('label', {}, label, h('input', { type: 'color', value: ex[k] || defVal, oninput: (e) => { ex[k] = e.target.value.toUpperCase(); edited({ redraw3d: true }); } }));
+  const featGrid = h('div', { style: 'display:flex;flex-wrap:wrap;gap:6px' }, ...EXTERIOR_FEATURES.map(f => {
+    const on = featSet.has(f);
+    return h('button', { type: 'button', class: `btn small ${on ? 'primary' : ''}`, style: 'font-size:11.5px;padding:4px 8px', onclick: () => {
+      if (featSet.has(f)) featSet.delete(f); else featSet.add(f);
+      ex.features = [...featSet];
+      edited({ redraw3d: true }); paintExterior();
+    } }, `${on ? '✓ ' : '+ '}${f.replace(/_/g, ' ')}`);
+  }));
+  fill(sideBody,
+    h('p', { class: 'muted', style: 'margin:0;font-size:12.5px' }, 'Customize how your building looks from the street and world map.'),
+    h('label', {}, 'Building Style', styleSel),
+    h('div', { class: 'two' }, h('label', {}, 'Roof Style', roofSel), h('label', {}, 'Floors', floorSel)),
+    h('div', { class: 'two' }, col('facade_color', 'Facade Color', content.room.theme?.walls || '#F3EEE2'), col('trim_color', 'Trim Color', content.room.theme?.accent || '#5DBB63'), col('awning_color', 'Awning Color', content.room.theme?.accent || '#5DBB63'), col('glow_color', 'Neon Glow', content.room.theme?.screen || '#72C6BD')),
+    h('h3', { style: 'margin:6px 0 2px' }, 'Exterior Features & Props'),
+    featGrid);
 }
 
 function paintObject() {
@@ -548,7 +636,16 @@ function paintProfile() {
 function paintLook() {
   const t = content.room.theme;
   const col = (k, label) => h('label', {}, label, h('input', { type: 'color', value: t[k] || '#FFFFFF', oninput: (e) => { t[k] = e.target.value.toUpperCase(); edited({ redraw3d: true }); paintPalette(); } }));
+  const LOOKS = [
+    ['Warm Cream', { floor: '#EFE6D2', walls: '#F7F3EA', accent: '#4FC9B8', sign: '#F2C06B', screen: '#72C6BD' }],
+    ['Cyber Slate', { floor: '#242A36', walls: '#323A4A', accent: '#5CE1E6', sign: '#F2C06B', screen: '#7EE04A' }],
+    ['Lavender Studio', { floor: '#E9E6F5', walls: '#F7F5FB', accent: '#7A5AE0', sign: '#B9A7F2', screen: '#72C6BD' }],
+    ['Mint Loft', { floor: '#C9935F', walls: '#E8FAF4', accent: '#2FA394', sign: '#5DBB63', screen: '#72C6BD' }],
+    ['Sunset Neon', { floor: '#2B2238', walls: '#3D2E50', accent: '#FF5A8A', sign: '#F2C06B', screen: '#5CE1E6' }],
+  ];
   fill(sideBody,
+    h('h3', { style: 'margin:0 0 4px' }, 'Quick Material Themes'),
+    h('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px' }, ...LOOKS.map(([lbl, pal]) => h('button', { type: 'button', class: 'btn small', style: 'font-size:11.5px;padding:4px 8px', onclick: () => { snapshot(); content.room.theme = { ...pal }; edited({ redraw3d: true }); paintPalette(); paintLook(); } }, h('span', { style: `display:inline-block;width:10px;height:10px;border-radius:3px;background:${pal.accent};margin-right:4px;border:1px solid #1F2630` }), lbl))),
     h('div', { class: 'two' }, col('floor', 'Floor'), col('walls', 'Walls'), col('accent', 'Accent'), col('sign', 'Sign'), col('screen', 'Screens')),
     field('Sign text (max 24)', content.room.sign_text, (v) => { if (v) content.room.sign_text = v; else delete content.room.sign_text; edited({ redraw3d: true }); }, { max: 24 }),
     h('p', { class: 'muted' }, 'Style guide: use the brand colour as an accent, not on every surface. Light comes from the upper left.'));
@@ -600,6 +697,7 @@ async function save() {
     clearLocalDraft();
     toast(`Saved private draft v${r.version} on server ✓`);
     paintSide(); paintIssues(); paintStatus(); paintGateBanner();
+    if (worldLinkEl && roomInfo?.slug) { worldLinkEl.href = `/?skip=1&focus=${encodeURIComponent(roomInfo.slug)}`; worldLinkEl.classList.remove('hidden'); }
     return true;
   } catch (x) {
     if (x.status === 401) { toast('Session expired — your room edits are saved locally. Please sign in again.'); setTimeout(() => { location.href = '/account'; }, 1200); }
@@ -612,13 +710,14 @@ async function submit() {
   if (!content.profile?.name?.trim()) content.profile.name = `${me.user.display_name || me.user.username}'s Studio`.slice(0, 48);
   const s = validateRoom(content, { forSubmit: true });
   if (!s.ok) { tab = s.errors.some(e => e.startsWith('profile')) ? 'profile' : 'object'; paintSide(); paintIssues(); toast(`Fill before review: ${s.errors[0]}`, 4500); return; }
-  if (!dirty() && roomInfo?.latest?.status === 'submitted') { toast('This version is already waiting for review.'); return; }
+  if (!dirty() && roomInfo?.latest?.status === 'submitted') { toast('Submitted! Open "View in World" to walk into your building right now.'); return; }
   if ((dirty() || !roomInfo || roomInfo.latest?.status !== 'draft') && !(await save())) return;
   try {
     await post(`/api/rooms/${roomInfo.room_id}/submit`);
     const v = await get(`/api/rooms/${roomInfo.room_id}/version`); roomInfo.latest = v.version;
     paintStatus();
-    toast('Submitted for review ✓ Visitors keep seeing any approved version until an admin approves this one.', 5000);
+    if (worldLinkEl && roomInfo?.slug) { worldLinkEl.href = `/?skip=1&focus=${encodeURIComponent(roomInfo.slug)}`; worldLinkEl.classList.remove('hidden'); }
+    toast('Submitted & ready in your World preview! Click "🌍 View in World" to visit it now.', 6500);
   } catch (x) { toast(errText(x), 5000); }
 }
 

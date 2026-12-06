@@ -63,23 +63,67 @@ function assetFor(db, versionId) {
   return a ? { id: a.id, url: `/uploads/${a.path}`, width: a.width, height: a.height, bytes: a.bytes, sha256: a.sha256, report: JSON.parse(a.report_json), created_at: a.created_at } : null;
 }
 
-/** Public map: every room with an approved version. */
+export function worldEdits(db) {
+  const safeAll = (sql) => { try { return db.prepare(sql).all(); } catch { return []; } };
+  const settings = {};
+  for (const r of safeAll('SELECT key, value_json FROM world_settings')) {
+    try { settings[r.key] = JSON.parse(r.value_json); } catch {}
+  }
+  return {
+    settings,
+    districts: safeAll('SELECT id, name, tagline, accent, theme_json FROM world_districts').map(d => ({ ...d, theme: JSON.parse(d.theme_json || '{}') })),
+    props: safeAll('SELECT id, kind, label, district, x, z, y, rotation, scale, color, meta_json FROM world_props ORDER BY created_at'),
+    npcs: safeAll('SELECT id, name, role, district, x, z, line, accent FROM world_npcs ORDER BY created_at'),
+    events: safeAll('SELECT id, title, description, district, x, z, reward_coins FROM world_events WHERE active = 1 ORDER BY created_at'),
+  };
+}
+
+/** Public map: every room with an approved version (+ owner's live preview & persistent world edits). */
 export function publicWorld(db, userId) {
   const rows = db.prepare(`SELECT r.id AS room_id, r.approved_version_id, b.slug, b.name, b.website, b.is_seed, l.gx, l.gy, v.content_json
     FROM rooms r JOIN businesses b ON b.id = r.business_id JOIN world_locations l ON l.id = r.location_id
     JOIN room_versions v ON v.id = r.approved_version_id ORDER BY r.id`).all();
   const plaza = db.prepare("SELECT gx, gy FROM world_locations WHERE kind = 'plaza'").all();
-  return {
+  const out = {
     plaza,
     rooms: rows.map(r => ({ slug: r.slug, name: r.name, website: r.website, sample: !!r.is_seed, gx: r.gx, gy: r.gy, content: JSON.parse(r.content_json), image: assetFor(db, r.approved_version_id), votes: voteSummary(db, r.room_id, userId) })),
+    world_edits: worldEdits(db),
   };
+  if (userId) {
+    const mine = db.prepare(`SELECT r.id AS room_id, r.approved_version_id, b.slug, b.name, b.website, l.gx, l.gy
+      FROM rooms r JOIN businesses b ON b.id = r.business_id LEFT JOIN world_locations l ON l.id = r.location_id
+      WHERE b.owner_id = ? ORDER BY r.id`).all(userId);
+    const free = freeAttachCells(db);
+    let fi = 0;
+    const my_preview = [];
+    for (const r of mine) {
+      const latest = db.prepare('SELECT * FROM room_versions WHERE room_id = ? ORDER BY number DESC LIMIT 1').get(r.room_id);
+      if (!latest) continue;
+      if (r.approved_version_id === latest.id && r.gx != null) continue;
+      const cell = r.gx != null ? { gx: r.gx, gy: r.gy } : free[fi++];
+      if (!cell) continue;
+      my_preview.push({
+        slug: r.slug, name: r.name, website: r.website, sample: false,
+        gx: cell.gx, gy: cell.gy, owner_preview: true, preview_status: latest.status,
+        content: JSON.parse(latest.content_json), image: assetFor(db, latest.id), votes: voteSummary(db, r.room_id, userId),
+      });
+    }
+    if (my_preview.length) out.my_preview = my_preview;
+  }
+  return out;
 }
 
 export function publicProfile(db, slug, userId) {
   const r = getRoomBySlug(db, slug);
-  if (!r || !r.approved_version_id) throw notFound('No approved room with that link');
-  const v = db.prepare('SELECT * FROM room_versions WHERE id = ?').get(r.approved_version_id);
-  return { slug: r.slug, name: r.name, website: r.website, sample: !!r.is_seed, gx: r.gx, gy: r.gy, version: v.number, approved_at: v.updated_at, content: JSON.parse(v.content_json), image: assetFor(db, v.id), votes: voteSummary(db, r.room_id, userId), url: `/vibe/p/${r.slug}` };
+  if (!r) throw notFound('No approved room with that link');
+  const canPreviewOwn = userId && r.owner_id === userId;
+  let v = r.approved_version_id ? db.prepare('SELECT * FROM room_versions WHERE id = ?').get(r.approved_version_id) : null;
+  if (canPreviewOwn) {
+    const latest = db.prepare('SELECT * FROM room_versions WHERE room_id = ? ORDER BY number DESC LIMIT 1').get(r.room_id);
+    if (latest && (!v || latest.status !== 'draft' || !r.approved_version_id)) v = latest;
+  }
+  if (!v) throw notFound('No approved room with that link');
+  return { slug: r.slug, name: r.name, website: r.website, sample: !!r.is_seed, gx: r.gx, gy: r.gy, version: v.number, status: v.status, approved_at: v.updated_at, content: JSON.parse(v.content_json), image: assetFor(db, v.id), votes: voteSummary(db, r.room_id, userId), url: `/vibe/p/${r.slug}` };
 }
 
 export function myRooms(db, userId) {
@@ -250,6 +294,50 @@ export function castVote(db, user, slug, value) {
   const after = voteSummary(db, r.room_id, user.id);
   logActivity(db, user.id, 'web', 'vote', { slug, value });
   return { ...after, tiles_changed: after.tiles - before.tiles };
+}
+
+export function placeAndPublishRoom(db, user, roomRef, { gx, gy, actor = 'mcp' } = {}) {
+  const r = resolveOwnedRoom(db, user, roomRef);
+  return tx(db, () => {
+    const latest = db.prepare('SELECT * FROM room_versions WHERE room_id = ? ORDER BY number DESC LIMIT 1').get(r.room_id);
+    if (!latest) throw bad('Create a room draft first');
+    const content = JSON.parse(latest.content_json);
+    const hasPng = !!db.prepare('SELECT 1 FROM room_assets WHERE version_id = ?').get(latest.id);
+    const { ok, errors } = validateRoom(content, { forSubmit: true });
+    const blocking = hasPng ? errors.filter(e => !e.startsWith('room.objects must contain a mainframe')) : errors;
+    if (!ok && blocking.length) throw bad('Room is not ready to publish', { errors: blocking });
+    if (r.approved_version_id && r.approved_version_id !== latest.id) {
+      db.prepare("UPDATE room_versions SET status = 'superseded', updated_at = ? WHERE id = ?").run(now(), r.approved_version_id);
+    }
+    db.prepare("UPDATE room_versions SET status = 'approved', submitted_at = COALESCE(submitted_at, ?), updated_at = ? WHERE id = ?").run(now(), now(), latest.id);
+    let locId = r.location_id, cell = r.gx != null ? { gx: r.gx, gy: r.gy } : null;
+    if (!locId) {
+      const free = freeAttachCells(db);
+      cell = Number.isInteger(gx) && Number.isInteger(gy) ? free.find(c => c.gx === gx && c.gy === gy) : free[0];
+      if (!cell) throw bad('Chosen cell is not a free edge next to the plaza or an approved room', { free_cells: free.slice(0, 8) });
+      locId = Number(db.prepare("INSERT INTO world_locations (kind, gx, gy) VALUES ('room', ?, ?)").run(cell.gx, cell.gy).lastInsertRowid);
+    }
+    db.prepare('UPDATE rooms SET approved_version_id = ?, location_id = ? WHERE id = ?').run(latest.id, locId, r.room_id);
+    db.prepare('UPDATE businesses SET name = ?, website = ? WHERE id = ?').run(content.profile.name, content.profile.primary_link?.url ?? null, r.business_id);
+    logActivity(db, user.id, actor, 'room.published', { slug: r.slug, version: latest.number, cell });
+    return { room_id: r.room_id, slug: r.slug, version: latest.number, status: 'approved', public: true, location: cell, public_url: `/vibe/p/${r.slug}` };
+  });
+}
+
+export function moveRoomPlot(db, user, roomRef, gx, gy, actor = 'mcp') {
+  const r = resolveOwnedRoom(db, user, roomRef);
+  if (!Number.isInteger(gx) || !Number.isInteger(gy)) throw bad('gx and gy must be integers');
+  return tx(db, () => {
+    const free = freeAttachCells(db);
+    if (!free.some(c => c.gx === gx && c.gy === gy)) throw bad('Target cell is not a free buildable edge cell', { free_cells: free.slice(0, 10) });
+    if (r.location_id) db.prepare('UPDATE world_locations SET gx = ?, gy = ? WHERE id = ?').run(gx, gy, r.location_id);
+    else {
+      const locId = Number(db.prepare("INSERT INTO world_locations (kind, gx, gy) VALUES ('room', ?, ?)").run(gx, gy).lastInsertRowid);
+      db.prepare('UPDATE rooms SET location_id = ? WHERE id = ?').run(locId, r.room_id);
+    }
+    logActivity(db, user.id, actor, 'room.moved', { slug: r.slug, gx, gy });
+    return { room_id: r.room_id, slug: r.slug, location: { gx, gy } };
+  });
 }
 
 function deepMerge(a, b) {

@@ -1,5 +1,5 @@
 // Room content validation: types, lengths, URLs, colours, grid bounds, collisions, required objects.
-import { SCHEMA_ID, FOOTPRINT, CATALOG, INTERACTIONS } from './template.mjs';
+import { SCHEMA_ID, FOOTPRINT, CATALOG, INTERACTIONS, EXTERIOR_STYLES, EXTERIOR_ROOFS, EXTERIOR_FEATURES } from './template.mjs';
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -88,6 +88,34 @@ export function validateRoom(input, { forSubmit = false } = {}) {
     sign_text: str(r.sign_text, 'room.sign_text', 24, errors),
     objects: [],
   };
+  if (r.exterior != null) {
+    if (typeof r.exterior !== 'object' || Array.isArray(r.exterior)) errors.push('room.exterior must be an object');
+    else {
+      const ex = r.exterior, extOut = {};
+      if (ex.style !== undefined) {
+        if (!EXTERIOR_STYLES.includes(ex.style)) errors.push(`room.exterior.style must be one of ${EXTERIOR_STYLES.join(', ')}`);
+        else extOut.style = ex.style;
+      }
+      if (ex.roof !== undefined) {
+        if (!EXTERIOR_ROOFS.includes(ex.roof)) errors.push(`room.exterior.roof must be one of ${EXTERIOR_ROOFS.join(', ')}`);
+        else extOut.roof = ex.roof;
+      }
+      for (const ck of ['facade_color', 'trim_color', 'door_color', 'awning_color', 'glow_color']) {
+        const cVal = color(ex[ck], `room.exterior.${ck}`, errors);
+        if (cVal) extOut[ck] = cVal;
+      }
+      if (ex.preview_floors !== undefined) {
+        const pf = Number(ex.preview_floors);
+        if (!Number.isInteger(pf) || pf < 1 || pf > 4) errors.push('room.exterior.preview_floors must be an integer 1..4');
+        else extOut.preview_floors = pf;
+      }
+      if (ex.features !== undefined) {
+        if (!Array.isArray(ex.features)) errors.push('room.exterior.features must be an array');
+        else extOut.features = [...new Set(ex.features.filter(f => EXTERIOR_FEATURES.includes(f)))].slice(0, 12);
+      }
+      if (Object.keys(extOut).length) room.exterior = extOut;
+    }
+  }
 
   const objs = r.objects ?? [];
   if (!Array.isArray(objs)) errors.push('room.objects must be an array');

@@ -22,7 +22,13 @@ export const STYLE_RULES = [
   ['gallery', /\bai\b|ai tools|art|canvas|gallery|creative/i],
   ['workshop', /developer|tools|code|software|maker|hardware|open source/i],
 ];
+export const EXTERIOR_STYLES = ['auto', 'studio', 'workshop', 'agency', 'gallery', 'library', 'tower', 'clubhouse', 'aframe', 'gym', 'hangar', 'clocktower', 'kiosk'];
+export const EXTERIOR_ROOFS = ['auto', 'flat', 'pitched', 'terrace', 'garden', 'dome', 'glass'];
+export const EXTERIOR_FEATURES = ['awning', 'balcony', 'rooftop_garden', 'neon_sign', 'planters', 'bunting', 'patio_tables', 'solar_panels', 'flag', 'fountain', 'bike_rack', 'string_lights'];
+
 export function styleFor(room) {
+  const chosen = room.content?.room?.exterior?.style;
+  if (chosen && chosen !== 'auto' && S[chosen]) return chosen;
   const cat = `${room.content?.profile?.category || ''} ${room.content?.profile?.tagline || ''}`;
   for (const [s, re] of STYLE_RULES) if (re.test(cat)) return s;
   return 'kiosk';
@@ -106,7 +112,7 @@ const S = {
     // big wrench sign on the wall
     const wr = new THREE.Group(); wr.add(boxB(0.35, 2.4, 0.15, '#DDE3E8', 0, -1.2, 0), mesh(G.torus(0.45, 0.17, 6, 12, Math.PI * 1.5), '#DDE3E8', 0, 1.35, 0, { rz: -Math.PI * 0.25 }));
     wr.position.set(-w / 2 - 0.12, h * 0.55, 0); wr.rotation.set(0, -Math.PI / 2, 0.6); g.add(wr);
-    return { g, w, d, h: h + 1.6, signY: 3.75, signX: -1.9 };
+    return { g, w, d, h: h + 1.6, roofY: h, signY: 3.75, signX: -1.9 };
   },
   hangar(t, fl) {
     const g = new THREE.Group(), r = 3.6 + fl * 0.45, len = 8.4, w = r * 2;
@@ -119,7 +125,7 @@ const S = {
     const rk = rocket(t.accent); rk.position.set(w / 2 + 1.0, 0, len / 2 - 1.8); rk.scale.setScalar(0.95); g.add(rk);
     g.add(cyl(0.05, 0.05, 4.5, C.dark, -w / 2 - 0.3, 0, 2.5, { seg: 5 }));
     const sock = mesh(G.cone(0.3, 1.4, 8), C.orange, -w / 2 + 0.3, 4.3, 2.5, { rz: Math.PI / 2, noOutline: true }); sock.userData.dynamic = true; sock.userData.sock = true; g.add(sock);
-    return { g, w: w + 2, d: len, h: r + 0.4, signY: r * 0.78 + 0.85, signW: r * 1.6 };
+    return { g, w: w + 2, d: len, h: r + 0.4, roofY: r + 0.35, signY: r * 0.78 + 0.85, signW: r * 1.6 };
   },
   studio(t, fl) {
     const g = new THREE.Group(), w = 9, d = 7.8, h = FH * (fl + 1);
@@ -136,7 +142,7 @@ const S = {
     // giant play button on the side
     const pb = new THREE.Group(); pb.add(boxB(3.2, 2.2, 0.3, '#FF4B40', 0, 0, 0)); pb.add(mesh(G.cone(0.6, 1.1, 3), '#FFFFFF', 0, 1.1, 0.25, { rz: -Math.PI / 2, s: [1, 1, 0.3], noOutline: true }));
     pb.position.set(w / 2 + 0.2, h * 0.45, 0); pb.rotation.y = Math.PI / 2; g.add(pb);
-    return { g, w, d, h: h + 5.5, signY: FH + 0.4 };
+    return { g, w, d, h: h + 5.5, roofY: h, signY: FH + 0.4 };
   },
   gym(t, fl) {
     const g = new THREE.Group(), w = 9.6, d = 8, h = FH * fl + 0.8;
@@ -151,7 +157,7 @@ const S = {
     db.rotation.z = Math.PI / 2; db.position.set(0, h + 1.5, 0); g.add(db, boxB(0.5, 0.6, 0.5, C.dark, -1, h + 0.3, 0), boxB(0.5, 0.6, 0.5, C.dark, 1, h + 0.3, 0));
     const dr = door(t.accent); dr.position.z = d / 2; g.add(dr);
     g.add(flag(t.accent, 5).translateX(w / 2 + 0.8).translateZ(d / 2 - 0.5), flag('#FFFFFF', 4.2).translateX(w / 2 + 0.8).translateZ(d / 2 - 2.2));
-    return { g, w, d, h: h + 2.6, signY: Math.min(h, 0.4 + FH) - 0.5 };
+    return { g, w, d, h: h + 2.6, roofY: h, signY: Math.min(h, 0.4 + FH) - 0.5 };
   },
   clubhouse(t, fl) {
     const g = new THREE.Group(), w = 9.6, d = 7.2, h = FH * fl + 0.4;
@@ -167,7 +173,7 @@ const S = {
     g.add(boxB(1.0, 2.5, 1.0, C.stone, w / 2 - 1.5, h, -1.2));
     g.add(flag(t.accent, 6).translateX(-w / 2 - 0.6).translateZ(d / 2 + 2));
     g.add(bench(0).translateX(3).translateZ(d / 2 + 1.4).translateY(0.6));
-    return { g, w, d: d + 2.6, h: h + 4, signY: 3.75, signZ: d / 2 + 2.35, dz: 1.1 };
+    return { g, w, d: d + 2.6, h: h + 4, roofY: 0.6 + h, signY: 3.75, signZ: d / 2 + 2.35, dz: 1.1 };
   },
   clocktower(t, fl) {
     const g = new THREE.Group(), w = 8.6, d = 7.2, h = FH * fl + 0.3, th = h + 6.5, wall = '#F0E4CF';
@@ -184,7 +190,7 @@ const S = {
       const ph = new THREE.Group(), pm = new THREE.Group(); ph.add(hh); pm.add(mh); dial.add(ph, pm); hands.push({ h: ph, m: pm });
     }
     g.userData.clock = hands;
-    return { g, w: w + 4, d, h: th + 4, signY: FH + 0.3, signX: -1, bodyX: 1 };
+    return { g, w: w + 4, d, h: th + 4, roofY: h, signY: FH + 0.3, signX: -1, bodyX: 1 };
   },
   agency(t, fl) {
     const g = new THREE.Group(), w = 9.2, d = 7.6, h1 = FH * fl, wall = '#F3F0E8';
@@ -198,7 +204,7 @@ const S = {
     g.add(stripedAwning(w - 0.4, t.accent, 0, FH * 0.95, d / 2 + 0.6));
     for (const x of [-3, 3]) g.add(bush(x).translateX(x).translateY(h1 + 0.3).translateZ(d / 2 - 0.6));
     g.add(umbrellaTable(t.accent).translateX(w / 2 + 0.8).translateZ(d / 2 + 0.3));
-    return { g, w, d, h: h1 + FH + 0.3, signY: FH + 0.6 };
+    return { g, w, d, h: h1 + FH + 0.3, roofY: h1 + FH, signY: FH + 0.6 };
   },
   tower(t, fl) {
     const g = new THREE.Group(), w = 8.2, d = 7.4, h = FH * (fl + 1), wall = '#E3EEF6';
@@ -215,7 +221,7 @@ const S = {
     // antenna mast
     g.add(boxB(0.12, 6, 0.12, C.metal, w / 2 - 1.2, h, -2.2)); for (let i = 0; i < 3; i++) g.add(boxB(1.6 - i * 0.4, 0.07, 0.07, C.metal, w / 2 - 1.2, h + 2 + i * 1.3, -2.2));
     const bl = mesh(G.sph(0.2, 0), M('#FF5A4E', { emissive: '#FF3B30', emissiveIntensity: 1 }), w / 2 - 1.2, h + 6.1, -2.2, { noOutline: true }); bl.userData.dynamic = true; bl.userData.blink = true; g.add(bl);
-    return { g, w, d, h: h + 6, signY: FH + 0.3 };
+    return { g, w, d, h: h + 6, roofY: h, signY: FH + 0.3 };
   },
   aframe(t, fl) {
     const g = new THREE.Group(), w = 8.4, d = 8.4, h = 5.2 + fl * 1.6;
@@ -248,7 +254,7 @@ const S = {
     const dr = door('#6B4A2E', { h: 2.6 }); dr.position.set(0, 0.8, d / 2); g.add(dr);
     const books = new THREE.Group(); ['#E2574C', '#3D7FD9', C.gold, '#4C9A4A', '#B07BE0'].forEach((c, i) => books.add(boxB(1.6 - i * 0.1, 0.35, 1.1, c, (i % 2) * 0.12, i * 0.35, 0, { ry: i * 0.18 })));
     books.position.set(w / 2 + 1.2, 0, d / 2 + 1.4); g.add(books);
-    return { g, w, d: d + 2.2, h: h + 5, signY: 0.8 + h - 0.1, signZ: d / 2 + 1.95, dz: 0.8 };
+    return { g, w, d: d + 2.2, h: h + 5, roofY: 0.8 + h, signY: 0.8 + h - 0.1, signZ: d / 2 + 1.95, dz: 0.8 };
   },
   gallery(t, fl) {
     const g = new THREE.Group(), w = 9.4, d = 7.6, h = FH * fl + 1.2;
@@ -263,7 +269,7 @@ const S = {
     // easel
     const ea = new THREE.Group(); ea.add(boxB(0.1, 2.4, 0.1, C.wood, -0.5, 0, 0, { rz: 0.15 }), boxB(0.1, 2.4, 0.1, C.wood, 0.5, 0, 0, { rz: -0.15 }), boxB(0.1, 2.3, 0.1, C.wood, 0, 0, -0.5, { rx: -0.3 }), boxB(1.3, 1, 0.08, '#FFFDF6', 0, 1.2, 0.08));
     ea.position.set(w / 2 + 0.8, 0, d / 2 + 0.2); ea.rotation.y = -0.5; g.add(ea);
-    return { g, w, d, h: h + 1.4, signY: h - 0.2, signX: 0, signW: 6.4 };
+    return { g, w, d, h: h + 1.4, roofY: h, signY: h - 0.2, signX: 0, signW: 6.4 };
   },
   kiosk(t, fl) {
     const g = new THREE.Group(), w = 6.4, d = 5, h = FH * fl;
@@ -271,7 +277,7 @@ const S = {
     const ws = windows(w, fl, { door: true, cols: 2 }); ws.position.z = d / 2 - 1; g.add(ws);
     const dr = door(t.accent, { awning: t.accent }); dr.position.z = d / 2 - 1; g.add(dr);
     g.add(boxB(2, 1, 0.8, C.wood, w / 2 + 1.4, 0, 1), cone().translateX(-w / 2 - 0.8).translateZ(2), bin().translateX(w / 2 + 1.3).translateZ(-0.5));
-    return { g, w: w + 2, d, h: h + 0.4, signY: h - 0.5, dz: -1 };
+    return { g, w: w + 2, d, h: h + 0.4, roofY: h, signY: h - 0.5, dz: -1 };
   },
 };
 
@@ -279,22 +285,99 @@ const S = {
  * Build a member building.
  * returns { group (unbaked, authored at origin facing +z), style, hit: {w,d,h}, doorZ, signTop }
  */
+function addExteriorDecor(g, room, ext, theme, b) {
+  const feats = new Set(ext.features || []);
+  const fz = (b.dz || 0) + b.d / 2;
+  const gw = ext.glow_color || theme.accent;
+  const aw = ext.awning_color || theme.accent;
+  const topY = b.roofY ?? b.h;
+  // Rooftop treatments
+  if (ext.roof === 'garden' || feats.has('rooftop_garden')) {
+    const rw = Math.min(7.2, Math.max(4, b.w - 1.2)), rd = Math.min(5.8, Math.max(3.6, b.d - 1.2));
+    g.add(boxB(rw, 0.14, rd, '#6EA84F', 0, topY - 0.12, b.dz || 0, { noOutline: true }));
+    for (const [px, pz] of [[-rw / 2 + 0.5, -rd / 2 + 0.5], [rw / 2 - 0.5, -rd / 2 + 0.5], [-rw / 2 + 0.5, rd / 2 - 0.5], [rw / 2 - 0.5, rd / 2 - 0.5]]) {
+      g.add(bush(0.75).translateX(px).translateY(topY).translateZ((b.dz || 0) + pz));
+    }
+    g.add(bench(0).translateX(0).translateY(topY).translateZ(b.dz || 0));
+  } else if (ext.roof === 'terrace') {
+    const rw = Math.min(7.8, b.w - 0.6), rd = Math.min(6.4, b.d - 0.6);
+    for (const [x, z, w, d] of [[0, -rd / 2, rw, 0.08], [0, rd / 2, rw, 0.08], [-rw / 2, 0, 0.08, rd], [rw / 2, 0, 0.08, rd]]) {
+      g.add(boxB(w, 0.85, d, FRAME, x, topY - 0.1, (b.dz || 0) + z));
+    }
+    g.add(umbrellaTable(aw).translateX(0).translateY(topY).translateZ(b.dz || 0));
+  } else if (ext.roof === 'dome') {
+    g.add(cyl(1.8, 2.0, 0.45, FRAME, 0, topY - 0.1, b.dz || 0, { seg: 16 }),
+      mesh(G.sph(1.75, 2), GLASS(), 0, topY + 0.35, b.dz || 0, { s: [1, 0.75, 1], noOutline: true }),
+      mesh(G.sph(0.2, 0), C.gold, 0, topY + 1.75, b.dz || 0));
+  } else if (ext.roof === 'pitched') {
+    g.add(mesh(G.roof(b.w * 0.72, 2.0, b.d * 0.76), ext.trim_color || theme.accent, 0, topY - 0.1, b.dz || 0));
+  } else if (ext.roof === 'glass') {
+    g.add(mesh(G.box(b.w * 0.65, 0.7, b.d * 0.65), GLASS(), 0, topY + 0.15, b.dz || 0, { noOutline: true }));
+  }
+
+  if (feats.has('solar_panels')) {
+    for (const sx of [-1.8, 1.8]) {
+      const sp = new THREE.Group();
+      sp.add(boxB(2.2, 0.08, 1.5, '#C9D2DC', 0, 0.18, 0, { rx: 0.32 }),
+        mesh(G.box(2.05, 0.04, 1.35), M('#1E4E79', { emissive: '#3C8DDB', emissiveIntensity: 0.18 }), 0, 0.24, 0, { rx: 0.32, noOutline: true }));
+      sp.position.set(sx, topY - 0.05, (b.dz || 0) - 0.4); g.add(sp);
+    }
+  }
+  if (feats.has('neon_sign')) {
+    const halo = mesh(G.box(Math.min(6.4, b.w * 0.75), 0.16, 0.16), M(gw, { emissive: gw, emissiveIntensity: 1.4 }), 0, Math.min(b.signY + 0.85, topY - 0.2), fz + 0.22, { noOutline: true });
+    g.add(halo);
+  }
+  if (feats.has('awning')) g.add(stripedAwning(3.2, aw, b.signX || 0, 2.7, fz + 0.48));
+  if (feats.has('balcony') && b.h >= FH * 1.4) {
+    const by = FH + 0.05;
+    g.add(boxB(3.4, 0.14, 1.25, '#D8D2C4', 0, by, fz + 0.55));
+    g.add(boxB(3.4, 0.75, 0.08, FRAME, 0, by + 0.14, fz + 1.12), boxB(0.08, 0.75, 1.25, FRAME, -1.66, by + 0.14, fz + 0.55), boxB(0.08, 0.75, 1.25, FRAME, 1.66, by + 0.14, fz + 0.55));
+  }
+  if (feats.has('patio_tables')) g.add(umbrellaTable(aw).translateX(Math.min(4.2, b.w / 2 + 0.7)).translateZ(Math.min(5.2, fz + 1.2)));
+  if (feats.has('bike_rack')) g.add(bike(0.25).translateX(-Math.min(4.2, b.w / 2 + 0.6)).translateZ(Math.min(5.1, fz + 0.8)));
+  if (feats.has('bunting')) g.add(bunting(Math.min(7.6, b.w - 0.6), Math.min(3.5, b.signY - 0.3), [gw, C.gold, '#FF5A8A', '#FFFFFF']).translateZ(fz + 0.32));
+  if (feats.has('string_lights')) {
+    for (let i = -3; i <= 3; i++) {
+      g.add(mesh(G.sph(0.11, 0), M('#FFE7A8', { emissive: '#FFD97A', emissiveIntensity: 1.2 }), i * 0.85, 2.95 + Math.abs(i) * 0.06, fz + 0.35, { noOutline: true }));
+    }
+  }
+  if (feats.has('flag')) g.add(flag(aw, 3.6).translateX(-b.w / 2 + 0.9).translateY(topY - 0.2).translateZ((b.dz || 0) - 0.4));
+  if (feats.has('fountain')) {
+    g.add(cyl(0.95, 1.05, 0.32, C.stone, -3.5, 0, Math.min(5.1, fz + 1.1), { seg: 12 }),
+      cyl(0.75, 0.75, 0.1, '#72D8F2', -3.5, 0.26, Math.min(5.1, fz + 1.1), { seg: 12, noOutline: true }),
+      cyl(0.16, 0.22, 0.75, C.stone2, -3.5, 0.3, Math.min(5.1, fz + 1.1), { seg: 8 }));
+  }
+}
+
 export function makeBuilding(room) {
   const style = styleFor(room);
-  const theme = { walls: '#F3EEE2', accent: '#5DBB63', sign: '#F7F3EA', screen: '#72C6BD', ...(room.content?.room?.theme || {}) };
-  const tiles = room.votes?.tiles || 1;
+  const ext = room.content?.room?.exterior || {};
+  const baseTheme = room.content?.room?.theme || {};
+  const theme = {
+    walls: ext.facade_color || baseTheme.walls || '#F3EEE2',
+    accent: ext.trim_color || ext.awning_color || baseTheme.accent || '#5DBB63',
+    sign: ext.glow_color || baseTheme.sign || '#F7F3EA',
+    screen: ext.glow_color || baseTheme.screen || '#72C6BD',
+    ...baseTheme,
+    ...(ext.facade_color ? { walls: ext.facade_color } : {}),
+    ...(ext.trim_color ? { accent: ext.trim_color } : {}),
+  };
+  const tiles = Math.max(room.votes?.tiles || 1, ext.preview_floors || 1);
   const fl = Math.max(1, Math.min(4, tiles)); // every vote tile adds a floor (max 4)
   const b = S[style](theme, fl);
   const g = new THREE.Group(); g.add(b.g);
+  addExteriorDecor(g, room, ext, theme, b);
   // front yard path + planters
   const fz = (b.dz || 0) + b.d / 2;
   g.add(boxB(2.2, 0.05, Math.max(0.4, 6 - fz), '#E6DFCF', 0, 0.005, fz + (6 - fz) / 2, { noOutline: true }));
-  if (fz < 4.8) g.add(planter(1.6, 0.8, hash(room.slug)).translateX(-2.6).translateZ(Math.min(5.3, fz + 1)), planter(1.6, 0.8, hash(room.slug) + 0.3).translateX(2.6).translateZ(Math.min(5.3, fz + 1)));
+  const extPlanters = (ext.features || []).includes('planters');
+  if (fz < 4.8 || extPlanters) g.add(planter(1.6, 0.8, hash(room.slug)).translateX(-2.6).translateZ(Math.min(5.3, fz + 1)), planter(1.6, 0.8, hash(room.slug) + 0.3).translateX(2.6).translateZ(Math.min(5.3, fz + 1)));
   // name board above the door
-  const nb = nameBoard(room.name, { accent: theme.accent, w: b.signW || Math.min(6.4, Math.max(4, room.name.length * 0.42 + 1.4)) });
+  const signTxt = room.content?.room?.sign_text || room.name;
+  const nb = nameBoard(signTxt, { bg: theme.sign || '#EFECE4', accent: theme.accent, w: b.signW || Math.min(6.4, Math.max(4, signTxt.length * 0.42 + 1.4)) });
   nb.position.set(b.signX || 0, b.signY, (b.signZ ?? ((b.dz || 0) + b.d / 2)) + 0.14);
   g.add(nb);
   g.userData = { slug: room.slug, style, clock: b.g.userData.clock };
-  return { group: g, style, w: b.w, d: b.d, dz: b.dz || 0, h: b.h, doorZ: fz };
+  return { group: g, style, w: b.w, d: b.d, dz: b.dz || 0, h: b.h + 1.5, doorZ: fz };
 }
 export { FH };
