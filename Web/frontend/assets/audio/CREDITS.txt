@@ -1,0 +1,9 @@
+Vibe Tribe Audio Assets (100% CC0 1.0 Universal / Public Domain):
+- click.wav, accept.wav, close.wav, nope.wav, open.wav, notify.wav: Kenney Interface Sounds (CC0 1.0, kenney.nl / github.com/Calinou/kenney-interface-sounds)
+- step_stone.mp3, step_wood.mp3, step_grass.mp3, step_sand.mp3, step_metal.mp3, coin.mp3, sit.mp3, creak.mp3, page.mp3: Kenney RPG Audio (CC0 1.0, kenney.nl/assets/rpg-audio; footstep01/04/06/09, metalLatch, handleCoins, cloth1, creak2, bookFlip1). Edited: mono, 44.1 kHz, 64 kbps MP3 via ffmpeg.
+- buy.mp3, card.mp3: Kenney Casino Audio (CC0 1.0, kenney.nl/assets/casino-audio; chips-collide-1, card-slide-1). Edited: mono, 44.1 kHz, 64 kbps MP3 via ffmpeg.
+- pickup.mp3, quest.mp3, treasure.mp3, laser.mp3, zap.mp3, jump2.mp3, beep.mp3, chime_up.mp3, chime_down.mp3: Kenney Digital Audio (CC0 1.0, kenney.nl/assets/digital-audio; powerUp7/11/12, laser4, zapTwoTone, phaserUp4, twoTone1, highUp, lowDown). Edited: mono, 44.1 kHz, 64 kbps MP3 via ffmpeg.
+- siren.mp3, dispatch_arrive.mp3: USC Sunset Editorial / Craig Smith Red_Library_Sirens (CC0 1.0, archive.org/details/Red_Library_Sirens)
+- door.mp3: Red_Library_Doors (CC0 1.0, archive.org/details/Red_Library_Doors)
+- explode.mp3: Red_Library_Explosions (CC0 1.0, archive.org/details/Red_Library_Explosions)
+- boat_engine.mp3 (8 s seamless loop cut from "R05-51-Large Boat Motor Idling"), boat_start.mp3 (first 4 s of "R05-48-Boat Motor Starting, Idling"): Red_Library_Boats, USC Cinema / Sunset Editorial Collection (CC0 1.0, archive.org/details/Red_Library_Boats). Edited: mono, trimmed, crossfaded, re-encoded at 80 kbps.

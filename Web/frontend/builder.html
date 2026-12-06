@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Room builder · Vibe Tribe</title>
+<link rel="stylesheet" href="/assets/site.css">
+<script type="importmap">{ "imports": { "three": "/vendor/three/build/three.module.js" } }</script>
+<style>
+  body { background: var(--mint); }
+  .bl { display: grid; grid-template-columns: 220px minmax(0, 1fr) 360px; gap: 16px; padding: 16px; max-width: 1600px; margin: 0 auto; }
+  .bl > * { min-width: 0; }
+  .panel { background: var(--paper); border: 2px solid var(--ink); border-radius: var(--r); box-shadow: var(--shadow-lg); }
+  .panel h3 { font: 800 11px/1 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); margin: 14px 0 8px; }
+  .palette { padding: 4px 12px 12px; max-height: calc(100vh - 110px); overflow: auto; position: sticky; top: 76px; }
+  .palette .items { display: grid; gap: 6px; }
+  .palette button { display: flex; align-items: center; gap: 8px; text-align: left; width: 100%; font: 600 13px var(--font-ui); background: #fff; border: 2px solid var(--ink); border-radius: var(--r-sm); padding: 6px 8px; cursor: pointer; color: var(--ink); }
+  .palette button:hover { background: var(--mint-2); }
+  .palette button.active { background: var(--ink); color: var(--paper); }
+  .palette .sw { width: 16px; height: 16px; border-radius: 3px; border: 1.5px solid var(--ink); flex: none; }
+  .palette .sz { margin-left: auto; font: 11px var(--font-mono); opacity: .7; }
+  .stage-wrap { padding: 0; overflow: hidden; display: grid; grid-template-rows: auto 1fr auto; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 10px 12px; border-bottom: 2px solid var(--ink); }
+  .toolbar .sep { width: 2px; align-self: stretch; background: #D9D2BF; margin: 0 4px; }
+  .toolbar .status { margin-left: auto; font-size: 13px; }
+  #grid { width: 100%; height: auto; display: block; touch-action: none; background: linear-gradient(#E6FAF3, #CFF3E6); cursor: crosshair; }
+  .hint { padding: 8px 12px; border-top: 2px solid var(--ink); font-size: 12.5px; color: var(--ink-2); }
+  .hint kbd { font: 700 11px var(--font-mono); border: 1.5px solid var(--ink); border-radius: 4px; padding: 1px 5px; background: #fff; }
+  .side { display: grid; gap: 16px; align-content: start; }
+  #preview3d { height: 260px; border-bottom: 2px solid var(--ink); position: relative; background: var(--mint-2); border-radius: var(--r) var(--r) 0 0; overflow: hidden; }
+  #preview3d .lbl { position: absolute; left: 10px; top: 8px; font: 800 10px var(--font-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); pointer-events: none; }
+  .tabs { display: flex; gap: 0; border-bottom: 2px solid var(--ink); }
+  .tabs button { flex: 1; font: 800 11px var(--font-ui); letter-spacing: .1em; text-transform: uppercase; padding: 11px 6px; border: 0; border-right: 2px solid var(--ink); background: var(--paper-2); cursor: pointer; color: var(--ink); }
+  .tabs button:last-child { border-right: 0; }
+  .tabs button[aria-selected="true"] { background: var(--paper); box-shadow: inset 0 -3px 0 var(--turq); }
+  .tabbody { padding: 14px; display: grid; gap: 10px; max-height: 62vh; overflow: auto; }
+  .tabbody textarea { min-height: 110px; resize: vertical; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .listrow { border: 1.5px dashed #BDB49D; border-radius: 8px; padding: 8px; display: grid; gap: 6px; position: relative; }
+  .listrow .x { position: absolute; right: 6px; top: 6px; }
+  .issues { padding: 12px 14px; }
+  .issues ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
+  .issues li { margin: 2px 0; }
+  .counter { font: 12px var(--font-mono); color: var(--muted); }
+  @media (max-width: 1180px) { .bl { grid-template-columns: 200px minmax(0, 1fr); } .palette { position: static; max-height: 640px; } .side { grid-column: 1 / -1; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); } }
+  @media (max-width: 760px) {
+    .bl { grid-template-columns: 1fr; padding: 10px; }
+    .palette { position: static; max-height: none; }
+    .palette .items { grid-auto-flow: column; grid-auto-columns: max-content; overflow-x: auto; padding-bottom: 6px; }
+    .palette h3 { margin-top: 8px; }
+    .side { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/">◆ VIBE TRIBE</a>
+  <span class="muted" style="font-weight:700">Room builder</span>
+  <nav>
+    <a class="btn small" href="/?skip=1">World</a>
+    <a class="btn small" href="/account">My account</a>
+  </nav>
+</header>
+<div id="app"><p class="page muted">Loading…</p></div>
+<script type="module" src="/assets/js/builder.js"></script>
+</body>
+</html>

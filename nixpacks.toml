@@ -1,0 +1,4 @@
+# Nixpacks build settings (used by breezedeploy's deploy_source and other Nixpacks hosts).
+# The backend needs Node 24+ for the built-in node:sqlite module.
+[variables]
+NIXPACKS_NODE_VERSION = "24"

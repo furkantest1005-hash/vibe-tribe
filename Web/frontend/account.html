@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Your room · Vibe Tribe</title>
+<link rel="stylesheet" href="/assets/site.css">
+<script type="importmap">{ "imports": { "three": "/vendor/three/build/three.module.js" } }</script>
+<style>
+  .route-tabs { display: flex; gap: 6px; margin: 10px 0 14px; flex-wrap: wrap; }
+  .route-tabs button[aria-selected="true"] { background: var(--ink); color: var(--paper); }
+  .snippet { background: var(--ink); color: #DDE7E3; border-radius: 8px; padding: 10px 12px; font: 12.5px/1.5 var(--font-mono); white-space: pre-wrap; word-break: break-all; position: relative; }
+  .snippet button { position: absolute; top: 6px; right: 6px; }
+  .png-preview { position: relative; width: 100%; aspect-ratio: 1; border: 2px solid var(--ink); border-radius: 8px; overflow: hidden; }
+  .png-preview img { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .png-preview .overlay { opacity: .8; pointer-events: none; }
+  .versions .v { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid #D9D2BF; }
+  .status-draft { color: #8A6A1F; } .status-submitted { color: #2D64B5; } .status-approved { color: var(--green-ink); } .status-rejected { color: #B4262B; } .status-superseded { color: var(--muted); }
+  .avatar-row { display: grid; grid-template-columns: 180px 1fr; gap: 18px; align-items: start; }
+  .avatar-row svg { width: 180px; height: 220px; background: var(--mint-2); border: 2px solid var(--ink); border-radius: 10px; }
+  .opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  @media (max-width: 560px) { .avatar-row { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/">◆ VIBE TRIBE</a>
+  <nav>
+    <a class="btn small" href="/?skip=1">World</a>
+    <a class="btn small" href="/builder">Room builder</a>
+    <a class="btn small hidden" id="nav-admin" href="/admin">Admin</a>
+    <button class="btn small hidden" id="logout">Sign out</button>
+  </nav>
+</header>
+<main class="page" id="app"><p class="muted">Loading…</p></main>
+<script type="module" src="/assets/js/account.js"></script>
+</body>
+</html>

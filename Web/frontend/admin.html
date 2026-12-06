@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Review queue · Vibe Tribe admin</title>
+<link rel="stylesheet" href="/assets/site.css">
+<script type="importmap">{ "imports": { "three": "/vendor/three/build/three.module.js" } }</script>
+<style>
+  .adm { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 18px; max-width: 1500px; margin: 0 auto; padding: 18px; }
+  .adm > * { min-width: 0; }
+  .queue { display: grid; gap: 8px; align-content: start; }
+  .qi { text-align: left; background: #fff; border: 2px solid var(--ink); border-radius: var(--r-sm); padding: 10px 12px; cursor: pointer; display: grid; gap: 4px; font: inherit; color: var(--ink); box-shadow: var(--shadow); }
+  .qi[aria-current="true"] { background: var(--ink); color: var(--paper); }
+  .qi[aria-current="true"] .muted { color: #B8C2CC; }
+  .qi .tag { color: var(--ink); }
+  .qi b { font-size: 15px; }
+  .views { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0; }
+  .views button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .stage { background: repeating-linear-gradient(45deg, #DDEFEA 0 12px, #D3EAE4 12px 24px); border: 2px solid var(--ink); border-radius: var(--r); padding: 18px; overflow: auto; }
+  .frame-desk { max-width: 980px; margin: 0 auto; }
+  .frame-phone { width: 390px; max-width: 100%; margin: 0 auto; border: 10px solid var(--ink); border-radius: 34px; overflow: hidden; background: var(--paper); max-height: 760px; overflow-y: auto; }
+  .frame-3d { height: 460px; background: var(--mint-2); border-radius: 8px; position: relative; }
+  .frame-png { position: relative; width: min(560px, 100%); aspect-ratio: 1; margin: 0 auto; border: 2px solid var(--ink); border-radius: 8px; overflow: hidden; }
+  .frame-png img { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .cmp > div > .kicker { margin-bottom: 6px; }
+  @media (max-width: 900px) { .cmp { grid-template-columns: 1fr; } }
+  .decide { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; margin-top: 16px; }
+  @media (max-width: 1000px) { .decide { grid-template-columns: 1fr; } .adm { grid-template-columns: 1fr; } }
+  .minimap { display: grid; gap: 3px; justify-content: center; }
+  .minimap button, .minimap span { width: 26px; height: 26px; border-radius: 4px; border: 1.5px solid transparent; font: 700 9px var(--font-ui); padding: 0; display: grid; place-items: center; }
+  .minimap .room { background: #C9D6D2; border-color: #8FA39D; }
+  .minimap .plaza { background: var(--gold); border-color: var(--ink); }
+  .minimap .free { background: #fff; border: 1.5px dashed var(--teal); cursor: pointer; }
+  .minimap .free[aria-pressed="true"] { background: var(--green); border-style: solid; border-color: var(--ink); }
+  .chk li { margin: 2px 0; font-size: 13.5px; }
+  .hist { font-size: 13px; }
+  .hist div { padding: 5px 0; border-bottom: 1px solid #D9D2BF; }
+  .lower { max-width: 1500px; margin: 0 auto; padding: 0 18px 60px; display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 18px; }
+  .lower .card { overflow: auto; max-height: 520px; }
+  .baseline input { width: 80px; padding: 5px 8px; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/">◆ VIBE TRIBE</a>
+  <span class="tag dark">Admin</span>
+  <nav>
+    <a class="btn small" href="/?skip=1">World</a>
+    <a class="btn small" href="/account">Account</a>
+  </nav>
+</header>
+<div id="app"><p class="page muted">Loading…</p></div>
+<script type="module" src="/assets/js/admin.js"></script>
+</body>
+</html>

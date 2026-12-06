@@ -1,0 +1,13 @@
+{
+  "name": "vibetribe-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Vibe Tribe platform backend: accounts, rooms, review queue, votes, API keys, MCP server, PDF room brief, PNG validation.",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "reset": "node src/db.mjs --reset",
+    "test": "node --test tests/"
+  }
+}

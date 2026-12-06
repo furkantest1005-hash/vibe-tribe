@@ -1,0 +1,1 @@
+{"name":"vibetribe-web","private":true,"type":"module","description":"Vibe Tribe web frontend (intro cinematic, menus, profiles, account, admin, stream player).","dependencies":{"three":"^0.187.0"}}
