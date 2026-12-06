@@ -32,6 +32,7 @@ import { createTutorial } from './tutorial.js';
 import { createFightPad } from './fightpad.js';
 import { openMemory, openCpr } from './minigames.js';
 import { openAdminGate } from './admin_os.js';
+import { openRoomApp } from './room_apps.js';
 let idle = null, tut = null;
 
 const app = $('#app');
@@ -426,7 +427,8 @@ function talkHost(room) {
   if (!P.save.stats.hosts.includes(room.slug)) { P.save.stats.hosts.push(room.slug); P.persist(); if (P.save.stats.hosts.length >= 3) P.unlock('chatty'); }
   const p = room.content?.profile || {};
   dialog({ name: room.name, sub: `host · ${p.category || 'member room'}`, text: `Hi! Welcome to ${room.name}. ${p.tagline || ''}`.trim(),
-    opts: [['Show me your work', () => openProfile(room.slug)], ['► Upvote!', () => { quickVote(room); }], ['Go inside', () => { const b = W.buildings.find(x => x.room.slug === room.slug); if (b) W.enterBuilding(b); }], ['Bye', null]] });
+    opts: [['🖥️ Open Interactive Workspace', () => openRoomApp(room.slug, { room, openPhone: GUI.openPhone, openProfile, W, P }), 'go'],
+      ['Show me your work', () => openProfile(room.slug)], ['► Upvote!', () => { quickVote(room); }], ['Go inside', () => { const b = W.buildings.find(x => x.room.slug === room.slug); if (b) W.enterBuilding(b); }], ['Bye', null]] });
 }
 async function quickVote(room) {
   if (!me.user) { toast('Sign in as a member to vote.'); return; }
@@ -629,6 +631,11 @@ function onItem(it) {
     case 'admin_os':
     case 'pc_station':
       return openAdminGate({ me, onMeUpdate: (nextMe) => { me = nextMe; }, W, data, setModeUi, travel, setNight });
+    case 'room_app':
+    case 'film_video':
+      return openRoomApp(item?.slug || it.interior?.spec?.room?.slug, { room: item?.room || it.interior?.spec?.room, openPhone: GUI.openPhone, openProfile, W, P });
+    case 'youtube_app':
+      return GUI.openPhone('youtube');
     default: if (item?.label) toast(item.label);
   }
 }
@@ -711,10 +718,29 @@ function sleep() {
 }
 function useObject(it, I) {
   const o = it?.obj || {}, room = I?.spec?.room;
+  audio.sfx.typing?.(2);
   if (o.interaction === 'open_profile' && room) return openProfile(room.slug);
-  if (o.interaction === 'open_link' && o.url && /^https?:\/\//.test(o.url)) return dialog({ name: it.label, sub: 'external link', text: `This opens ${o.url} in a new tab. It is a link the room owner added.`, opts: [['Open link', () => { window.open(o.url, '_blank', 'noopener'); }], ['Stay here', null]] });
-  if (o.text) return dialog({ name: it.label, sub: room?.name || '', text: String(o.text).slice(0, 400) });
-  W.emote(o.interaction === 'play_animation' ? 'cheer' : 'point', 1.4); toast(it.label);
+  if (o.interaction === 'open_link' && o.url && /^https?:\/\//.test(o.url)) {
+    const opts = [['Open External Link ↗', () => { window.open(o.url, '_blank', 'noopener'); }, 'go']];
+    if (o.url.includes('youtube.com/@TOMMYYIPXYZ')) opts.unshift(['▶ Open @TOMMYYIPXYZ YouTube (Apple Phone)', () => GUI.openPhone('youtube'), 'go']);
+    if (room) opts.push(['🖥️ Open Interactive Studio PC', () => openRoomApp(room.slug, { room, openPhone: GUI.openPhone, openProfile, W, P })]);
+    opts.push(['Stay here', null]);
+    return dialog({ name: it.label, sub: room?.name || 'external link', text: `Opens ${o.url} in a new tab — or interact directly inside ${room?.name || 'this studio'}!`, opts });
+  }
+  if (o.text) {
+    return dialog({ name: it.label, sub: room?.name || '', text: String(o.text).slice(0, 400),
+      opts: room ? [['🖥️ Open Studio Workspace', () => openRoomApp(room.slug, { room, openPhone: GUI.openPhone, openProfile, W, P }), 'go'], ['Close', null]] : [['Close', null]] });
+  }
+  W.emote(o.interaction === 'play_animation' ? 'cheer' : 'point', 1.4);
+  if (o.interaction === 'play_animation' && room) {
+    if (room.slug === 'tommyyipxyz') audio.sfx.cameraRec?.(true);
+    else if (room.slug === 'b2g-pomodoro') audio.sfx.pomoBell?.();
+    else if (room.slug === 'hey-quad') audio.sfx.phoneRing?.();
+    else audio.sfx.applePop?.();
+    return dialog({ name: it.label, sub: `${room.name} · Interactive Prop`, text: `Activated ${it.label} inside ${room.name}! Launch the interactive studio workspace or open the website?`,
+      opts: [['🖥️ Open Interactive Workspace', () => openRoomApp(room.slug, { room, openPhone: GUI.openPhone, openProfile, W, P }), 'go'], ['Close', null]] });
+  }
+  toast(it.label);
 }
 
 // ------------------------------------------------------------------ periodic checks (buoys, dance, events, night)

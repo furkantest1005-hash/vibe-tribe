@@ -124,7 +124,7 @@ export function generate(world) {
   const addBox = (x0, z0, x1, z1, top) => colliders.push({ x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1), top });
   const addPlat = (x0, z0, x1, z1, y, o = {}) => plats.push({ x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1), y, ...o });
   const at = (o, x, z, ry = 0, y = 0) => { o.position.set(x, y, z); o.rotation.y = ry; root.add(o); return o; };
-  const anim = { jets: [], flags: [], socks: [], blinks: [], bobs: [], boats: [], markers: [], portals: [], bobbers: [], fires: [], tethered: [] };
+  const anim = { jets: [], flags: [], socks: [], blinks: [], bobs: [], spins: [], boats: [], markers: [], portals: [], bobbers: [], fires: [], tethered: [] };
   const labels = [], doors = [], stations = [], npcs = [], coins = [], seats = [], critters = [], pickups = [], steps = [], buoys = [], jetties = [];
 
   // ---------- land masses ----------

@@ -158,7 +158,7 @@ export function createWorld(container, opts = {}) {
     const baked = bakeGroup(b.built.group);
     const by = b.y ?? 0;
     baked.position.set(b.x, by, b.z); baked.rotation.y = b.ry; scene.add(baked);
-    baked.traverse(o => { if (o.userData.flag) anim.flags.push(o); if (o.userData.sock) anim.socks.push(o); if (o.userData.blink) anim.blinks.push(o); if (o.userData.bob) anim.bobs.push(o); });
+    baked.traverse(o => { if (o.userData.flag) anim.flags.push(o); if (o.userData.sock) anim.socks.push(o); if (o.userData.blink) anim.blinks.push(o); if (o.userData.bob) anim.bobs.push(o); if (o.userData.spin) anim.spins.push(o); });
     const hoverBox = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(b.built.w + 0.6, b.built.h + 0.6, b.built.d + 0.6)), new THREE.LineBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.95 }));
     hoverBox.position.set(0, b.built.h / 2, b.built.dz || 0); hoverBox.visible = false; baked.add(hoverBox);
     const host = createCharacter(npcOutfit(b.room.slug, b.room.content?.room?.theme?.accent), { scale: 1, detail: 'lo' });
@@ -517,7 +517,10 @@ export function createWorld(container, opts = {}) {
       const ih = pickInsideAt(e);
       if (ih?.item) {
         const reach = (ih.item.r || 1.8) + 1.35;
-        if (Math.hypot(st.x - ih.item.x, st.z - ih.item.z) < reach) { useItem(ih.item); return; }
+        if (!ih.item.exit || Math.hypot(st.x - ih.item.x, st.z - ih.item.z) < reach) {
+          st.face = Math.atan2(ih.item.x - st.x, ih.item.z - st.z); player.root.rotation.y = st.face;
+          useItem(ih.item); return;
+        }
         st.target = { x: ih.item.x, z: ih.item.z, thenItem: ih.item }; ping(ih.item.x, ih.item.z, inside.scene); return;
       }
       if (ih?.ichar) {
@@ -990,6 +993,8 @@ export function createWorld(container, opts = {}) {
     for (let i = 0; i < anim.flags.length; i++) anim.flags[i].rotation.y = Math.sin(t * 3 + i) * 0.25;
     for (const s of anim.socks) s.rotation.y = Math.sin(t * 0.7) * 0.4;
     for (const b of anim.blinks) b.visible = Math.sin(t * 4) > -0.2;
+    for (let i = 0; i < anim.bobs.length; i++) { const b = anim.bobs[i]; b.userData.baseY ??= b.position.y; b.position.y = b.userData.baseY + Math.sin(t * 2.2 + i) * 0.2; }
+    for (const s of (anim.spins || [])) s.rotation.y += dt * 1.1;
     for (const m of anim.markers) { m.position.y = 4 + Math.sin(t * 2.4 + m.userData.ph) * 0.35; m.rotation.y = t * 1.4; }
     for (const b of anim.bobbers) { b.position.y = -0.8 + Math.sin(t * 1.6 + b.position.x) * 0.15; b.rotation.z = Math.sin(t * 1.2 + b.position.z) * 0.1; }
     for (const b of anim.boats) { b.obj.position.y = b.y + Math.sin(t * 1.5 + b.ph) * 0.1; b.obj.rotation.z = Math.sin(t * 1.2 + b.ph) * 0.04; }

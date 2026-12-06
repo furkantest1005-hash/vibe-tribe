@@ -267,6 +267,13 @@ export const sfx = {
   shark() { if (!live()) return; const t = ctx.currentTime; tone(t, 0.6, { type: 'sawtooth', f0: 82, peak: 0.08, attack: 0.05 }); tone(t + 0.6, 0.6, { type: 'sawtooth', f0: 87, peak: 0.08, attack: 0.05 }); },
   zip() { if (!live()) return; const t = ctx.currentTime; noise(t, 5, { f0: 1800, f1: 3500, q: 6, peak: 0.08, attack: 0.3 }); },
   sizzle() { if (!live()) return; const t = ctx.currentTime; noise(t, 0.8, { type: 'highpass', f0: 3000, peak: 0.12, attack: 0.05 }); },
+  typing(n = 3) { if (!live()) return; const t = ctx.currentTime; for (let i = 0; i < n; i++) { const d = i * 0.055; noise(t + d, 0.018, { type: 'bandpass', f0: R(2400, 3800), q: 3, peak: 0.08, attack: 0.001 }); tone(t + d, 0.02, { type: 'triangle', f0: R(320, 480), peak: 0.03 }); } },
+  cameraRec(start = true) { if (!live()) return; const t = ctx.currentTime; noise(t, 0.03, { type: 'highpass', f0: 2800, peak: 0.18, attack: 0.001 }); tone(t + 0.04, 0.12, { type: 'sine', f0: start ? 1047 : 784, peak: 0.12 }); if (start) tone(t + 0.17, 0.15, { type: 'sine', f0: 1319, peak: 0.1 }); },
+  phoneRing() { if (!live()) return; const t = ctx.currentTime; for (let r = 0; r < 2; r++) for (let p = 0; p < 5; p++) tone(t + r * 0.55 + p * 0.05, 0.045, { type: 'sine', f0: p % 2 ? 1180 : 940, peak: 0.09, out: verbSend }); },
+  deployBuild() { if (!live()) return; const t = ctx.currentTime; for (let i = 0; i < 4; i++) tone(t + i * 0.08, 0.07, { type: 'triangle', f0: 440 + i * 160, peak: 0.07 }); noise(t + 0.3, 0.45, { f0: 350, f1: 2200, q: 1.5, peak: 0.14, attack: 0.05 }); tone(t + 0.35, 0.5, { type: 'sine', f0: 1319, peak: 0.1, out: verbSend }); },
+  pomoBell() { if (!live()) return; const t = ctx.currentTime; for (const [f, pk] of [[528, 0.14], [1056, 0.06], [1584, 0.025]]) tone(t, 2.4, { type: 'sine', f0: f, peak: pk, attack: 0.015, out: verbSend }); },
+  applePop() { if (!live()) return; const t = ctx.currentTime; tone(t, 0.055, { type: 'sine', f0: 760, f1: 1180, peak: 0.08, attack: 0.002 }); },
+  waterPour() { if (!live()) return; const t = ctx.currentTime; for (let i = 0; i < 5; i++) tone(t + i * 0.07, 0.06, { type: 'sine', f0: R(480, 920), f1: R(1100, 1650), peak: 0.05 }); noise(t, 0.35, { type: 'bandpass', f0: 1100, f1: 1800, q: 2, peak: 0.07, attack: 0.04 }); },
 
   /** a positional world sound: name, distance in metres, pan -1..1 */
   at(name, dist = 0, pan = 0) {

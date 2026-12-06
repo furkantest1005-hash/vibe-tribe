@@ -73,7 +73,7 @@ export function openAdminOS({ me, W, data, setModeUi, travel, setNight }) {
       h('span', { style: 'font:900 13px system-ui;color:#5CE1E6' }, '🪟 VIBE TRIBE ADMIN OS v2.6'),
       h('span', { style: 'font:600 11px monospace;color:#7EE04A;background:#0F291A;padding:2px 7px;border-radius:99px;border:1px solid #2E6F40' }, `${me.user.username} · ADMIN`)),
     h('div', { style: 'display:flex;gap:6px;align-items:center' },
-      h('button', { type: 'button', style: 'background:#1E3454;color:#5CE1E6;border:1px solid #5CE1E6;border-radius:5px;padding:4px 9px;font:700 11.5px system-ui;cursor:pointer', onclick: () => { closeOS(); travel?.('adminhq'); setTimeout(() => { const d = W?.doors?.find(x => x.kind === 'adminhq'); if (d) W.enterDoor?.(d); setModeUi?.(); }, 400); } }, '🖥️ Enter 3D Command Room'),
+      h('button', { type: 'button', style: 'background:#1E3454;color:#5CE1E6;border:1px solid #5CE1E6;border-radius:5px;padding:4px 9px;font:700 11.5px system-ui;cursor:pointer', onclick: () => { closeOS(); const d = W?.doors?.find(x => x.kind === 'adminhq'); if (d) { W.enterDoor?.(d); setModeUi?.(); } else travel?.('adminhq', true); } }, '🖥️ Enter 3D Command Room'),
       h('button', { type: 'button', title: 'Maximize / Restore', style: 'background:#24344D;color:#fff;border:0;border-radius:4px;width:26px;height:24px;cursor:pointer;font-weight:700', onclick: () => { maximized = !maximized; win.style.width = maximized ? '99vw' : 'min(960px,95vw)'; win.style.height = maximized ? '96vh' : 'min(660px,88vh)'; } }, '□'),
       h('button', { type: 'button', title: 'Close', style: 'background:#E5484D;color:#fff;border:0;border-radius:4px;width:26px;height:24px;cursor:pointer;font-weight:900', onclick: closeOS }, '×')));
 
@@ -128,7 +128,7 @@ export function openAdminOS({ me, W, data, setModeUi, travel, setNight }) {
     fill(body,
       h('h3', { style: 'margin:0;color:#5CE1E6;font-size:14px' }, 'Admin Locations & Quick Teleports'),
       h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' },
-        h('button', { class: 'btn small primary', onclick: () => { closeOS(); travel?.('adminhq'); setTimeout(() => { const d = W?.doors?.find(x => x.kind === 'adminhq'); if (d) W.enterDoor?.(d); setModeUi?.(); }, 450); } }, '🖥️ Enter 3D Admin Command Room'),
+        h('button', { class: 'btn small primary', onclick: () => { closeOS(); const d = W?.doors?.find(x => x.kind === 'adminhq'); if (d) { W.enterDoor?.(d); setModeUi?.(); } else travel?.('adminhq', true); } }, '🖥️ Enter 3D Admin Command Room'),
         h('button', { class: 'btn small', onclick: () => { closeOS(); travel?.('adminhq'); } }, '🏝️ Visit Admin Command Isle'),
         h('button', { class: 'btn small', onclick: () => { closeOS(); travel?.('review'); } }, '⚖️ Visit Review Hall'),
         h('button', { class: 'btn small', onclick: () => { closeOS(); travel?.('main'); } }, '🏛️ Tribe Square')),

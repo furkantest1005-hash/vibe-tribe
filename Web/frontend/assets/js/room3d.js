@@ -63,15 +63,19 @@ const BUILD = {
   desk(o) { const g = new THREE.Group(); g.add(at(box(1.9, 0.08, 0.85, WOOD), 0, 0.76, 0)); g.add(at(box(1.82, 0.14, 0.06, '#8A6A4A'), 0, 0.65, -0.36)); for (const [x, z] of [[-0.88, -0.36], [0.88, -0.36], [-0.88, 0.36], [0.88, 0.36]]) g.add(at(box(0.07, 0.74, 0.07, '#8A6A4A'), x, 0.37, z)); return g; },
   monitor_desk(o, t) {
     const g = BUILD.desk(o);
-    for (const x of [-0.46, 0.46]) {
+    g.add(at(box(1.8, 0.03, 0.04, t.accent, { emissive: t.accent }), 0, 0.72, -0.38)); // RGB underglow
+    for (const [x, w, ry, lbl] of [[-0.58, 0.54, 0.28, 'CLI'], [0, 0.78, 0, o.label || '</>'], [0.58, 0.54, -0.28, 'LIVE']]) {
       const scr = new THREE.Group();
-      scr.add(at(box(0.8, 0.5, 0.05, DARK), 0, 0, 0));
-      const s = screen(0.72, 0.42, o.label || '</>', t); s.position.set(0, 0, 0.03); scr.add(s);
-      scr.position.set(x, 1.12, -0.18); scr.rotation.y = x < 0 ? 0.16 : -0.16; g.add(scr);
-      g.add(at(box(0.06, 0.3, 0.06, DARK), x, 0.92, -0.22), at(box(0.24, 0.02, 0.18, DARK), x, 0.81, -0.2));
+      scr.add(at(box(w, 0.48, 0.04, DARK), 0, 0, 0));
+      const s = screen(w - 0.06, 0.4, lbl, t); s.position.set(0, 0, 0.025); scr.add(s);
+      scr.position.set(x, 1.13, x === 0 ? -0.22 : -0.15); scr.rotation.y = ry; g.add(scr);
+      g.add(at(box(0.05, 0.3, 0.05, DARK), x, 0.92, -0.24));
     }
-    g.add(at(box(0.56, 0.03, 0.18, '#3A4150'), -0.06, 0.81, 0.16), at(box(0.2, 0.02, 0.24, t.accent), 0.44, 0.81, 0.16)); // keyboard + mouse mat
-    g.add(at(cyl(0.05, 0.05, 0.11, WHITE, 8), -0.75, 0.86, 0.2)); // coffee mug
+    g.add(at(box(0.28, 0.02, 0.22, DARK), 0, 0.81, -0.22));
+    g.add(at(box(0.58, 0.035, 0.2, '#242A34'), -0.06, 0.81, 0.16), at(box(0.52, 0.01, 0.14, t.accent, { emissive: t.accent }), -0.06, 0.828, 0.16)); // backlit mechanical keyboard
+    g.add(at(box(0.22, 0.02, 0.26, t.accent), 0.44, 0.81, 0.16), at(box(0.08, 0.035, 0.12, '#F7F3EA'), 0.44, 0.83, 0.16)); // mouse
+    g.add(at(box(0.22, 0.46, 0.44, '#1B202A'), 0.74, 0.25, 0), at(cyl(0.07, 0.07, 0.02, t.accent, 12, { emissive: t.accent }), 0.74, 0.32, 0.225)); // glowing PC tower
+    g.add(at(cyl(0.05, 0.05, 0.11, WHITE, 8), -0.78, 0.86, 0.2));
     return g;
   },
   chair(o, t) {
@@ -145,24 +149,34 @@ const BUILD = {
   },
   camera_tripod(o) {
     const g = new THREE.Group();
-    for (let i = 0; i < 3; i++) { const l = cyl(0.025, 0.025, 1.32, DARK, 6); l.position.set(Math.cos(i * 2.1) * 0.22, 0.6, Math.sin(i * 2.1) * 0.22); l.rotation.set(Math.sin(i * 2.1) * 0.35, 0, -Math.cos(i * 2.1) * 0.35); g.add(l); }
-    g.add(at(box(0.46, 0.3, 0.34, '#1F242D'), 0, 1.35, 0));
-    const lens = cyl(0.12, 0.15, 0.3, '#11161E', 16, { metal: 0.4, rough: 0.3 }); lens.rotation.x = Math.PI / 2; g.add(at(lens, 0, 1.35, 0.28));
-    g.add(at(cyl(0.09, 0.09, 0.02, '#4FC9B8', 14, { emissive: '#4FC9B8' }), 0, 1.35, 0.43), at(sph(0.045, '#E5484D', { emissive: '#E5484D' }), 0.16, 1.54, 0.1));
+    for (let i = 0; i < 3; i++) {
+      const l = cyl(0.028, 0.022, 1.34, '#242A34', 8);
+      l.position.set(Math.cos(i * 2.1) * 0.24, 0.6, Math.sin(i * 2.1) * 0.24);
+      l.rotation.set(Math.sin(i * 2.1) * 0.35, 0, -Math.cos(i * 2.1) * 0.35);
+      g.add(l);
+      g.add(at(cyl(0.04, 0.05, 0.05, '#151920', 8), Math.cos(i * 2.1) * 0.44, 0.025, Math.sin(i * 2.1) * 0.44));
+    }
+    g.add(at(box(0.5, 0.32, 0.38, '#1B202A'), 0, 1.35, 0), at(box(0.14, 0.08, 0.32, DARK), 0, 1.56, 0)); // cinema body + handle
+    const lens = cyl(0.13, 0.16, 0.36, '#11161E', 16, { metal: 0.45, rough: 0.25 }); lens.rotation.x = Math.PI / 2; g.add(at(lens, 0, 1.35, 0.32));
+    g.add(at(box(0.32, 0.26, 0.1, '#11161E'), 0, 1.35, 0.5)); // matte box
+    g.add(at(cyl(0.095, 0.095, 0.02, '#4FC9B8', 14, { emissive: '#4FC9B8' }), 0, 1.35, 0.48), at(sph(0.055, '#FF3B30', { emissive: '#FF3B30' }), 0.18, 1.58, 0.14)); // glass + REC tally
+    g.add(at(box(0.24, 0.16, 0.03, DARK), -0.34, 1.4, 0.02), at(box(0.2, 0.12, 0.01, '#5CE1E6', { emissive: '#5CE1E6' }), -0.34, 1.4, 0.04)); // flip viewfinder
     return g;
   },
   ring_light(o) {
     const g = new THREE.Group();
-    g.add(at(cyl(0.03, 0.03, 1.62, DARK, 8), 0, 0.8, 0), at(cyl(0.28, 0.3, 0.04, DARK, 12), 0, 0.02, 0));
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.055, 10, 28), mat('#FFFFFF', { emissive: '#FFF4E0' })); ring.position.set(0, 1.72, 0); g.add(ring);
-    g.add(at(box(0.08, 0.15, 0.03, DARK), 0, 1.72, 0.02));
+    g.add(at(cyl(0.03, 0.03, 1.62, DARK, 8), 0, 0.8, 0), at(cyl(0.3, 0.34, 0.05, DARK, 14), 0, 0.025, 0));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.06, 12, 32), mat('#FFFFFF', { emissive: '#FFF4E0' })); ring.position.set(0, 1.74, 0); g.add(ring);
+    g.add(at(box(0.1, 0.18, 0.04, '#11161E'), 0, 1.74, 0.03), at(box(0.08, 0.14, 0.01, '#5AC8FF', { emissive: '#5AC8FF' }), 0, 1.74, 0.052));
     return g;
   },
   microphone(o) {
     const g = new THREE.Group();
-    g.add(at(cyl(0.025, 0.025, 1.38, METAL, 8, { metal: 0.5, rough: 0.3 }), 0, 0.69, 0), at(cyl(0.22, 0.24, 0.04, DARK, 12), 0, 0.02, 0));
-    const m = cyl(0.075, 0.075, 0.24, DARK, 14, { metal: 0.4, rough: 0.3 }); m.rotation.x = 0.5; g.add(at(m, 0, 1.44, 0.06));
-    const pop = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.02, 16), mat('#222630')); pop.rotation.x = Math.PI / 2; pop.position.set(0, 1.4, 0.24); g.add(pop);
+    g.add(at(cyl(0.025, 0.025, 1.38, METAL, 8, { metal: 0.5, rough: 0.3 }), 0, 0.69, 0), at(cyl(0.24, 0.26, 0.05, DARK, 12), 0, 0.025, 0));
+    const arm = box(0.04, 0.42, 0.04, DARK); arm.position.set(0, 1.48, -0.06); arm.rotation.x = 0.65; g.add(arm);
+    const m = cyl(0.075, 0.075, 0.24, DARK, 14, { metal: 0.4, rough: 0.3 }); m.rotation.x = 0.5; g.add(at(m, 0, 1.44, 0.08));
+    g.add(at(cyl(0.085, 0.085, 0.03, '#E5484D', 14, { emissive: '#E5484D' }), 0, 1.5, 0.12));
+    const pop = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.02, 16), mat('#222630')); pop.rotation.x = Math.PI / 2; pop.position.set(0, 1.4, 0.26); g.add(pop);
     return g;
   },
   plant(o) { const g = new THREE.Group(); g.add(at(cyl(0.24, 0.17, 0.36, POT, 12), 0, 0.18, 0), at(cyl(0.26, 0.25, 0.06, POT, 12), 0, 0.36, 0), at(cyl(0.21, 0.21, 0.03, '#4A3628', 10), 0, 0.38, 0)); for (let i = 0; i < 7; i++) g.add(at(sph(0.18 + (i % 2) * 0.04, i % 2 ? PLANT : '#4FA457'), Math.cos(i * 0.95) * 0.14, 0.52 + (i % 3) * 0.09, Math.sin(i * 0.95) * 0.14)); return g; },
@@ -180,9 +194,30 @@ const BUILD = {
   whiteboard(o, t) { const g = new THREE.Group(); g.add(at(box(1.85, 1.04, 0.05, '#FFFFFF'), 0, 1.36, 0), at(box(1.88, 0.06, 0.1, METAL), 0, 0.84, 0.04)); for (const x of [-0.88, 0.88]) g.add(at(box(0.05, 1.88, 0.05, METAL), x, 0.94, 0)); for (let i = 0; i < 4; i++) g.add(at(box(0.68 - i * 0.1, 0.035, 0.01, [t.accent, '#E5484D', '#3C7DDB', '#5DBB63'][i]), -0.28, 1.65 - i * 0.18, 0.032)); return g; },
   arcade(o, t) { const g = new THREE.Group(); g.add(at(box(0.82, 1.8, 0.82, t.accent), 0, 0.9, 0)); g.add(at(box(0.78, 0.24, 0.16, '#FFFFFF', { emissive: t.screen }), 0, 1.68, 0.37)); const bez = box(0.74, 0.54, 0.08, DARK); bez.position.set(0, 1.24, 0.36); bez.rotation.x = -0.22; g.add(bez); const s = screen(0.64, 0.44, 'PLAY!', t); s.position.set(0, 1.25, 0.405); s.rotation.x = -0.22; g.add(s); g.add(at(box(0.78, 0.08, 0.26, DARK), 0, 0.94, 0.43), at(cyl(0.025, 0.025, 0.13, METAL), -0.18, 1.03, 0.45), at(sph(0.045, '#E5484D'), -0.18, 1.1, 0.45)); for (let b = 0; b < 3; b++) g.add(at(cyl(0.03, 0.03, 0.03, ['#5DBB63', '#F2C06B', '#3C7DDB'][b]), 0.04 + b * 0.09, 0.99, 0.45)); return g; },
   kiosk(o, t) { const g = new THREE.Group(); g.add(at(box(0.54, 1.02, 0.42, WHITE), 0, 0.51, 0)); const p = box(0.74, 0.52, 0.06, DARK); p.position.set(0, 1.27, 0.05); p.rotation.x = -0.3; g.add(p); const s = screen(0.64, 0.44, o.label || 'INFO', t); s.position.set(0, 1.28, 0.09); s.rotation.x = -0.3; g.add(s); return g; },
-  open_book(o) { const g = new THREE.Group(); g.add(at(cyl(0.32, 0.46, 0.82, '#8A6A4A', 8), 0, 0.41, 0)); for (const s of [-1, 1]) { const pg = box(0.76, 0.05, 1.02, '#F6EED8'); pg.position.set(s * 0.39, 0.94, 0); pg.rotation.z = s * -0.18; g.add(pg); } g.add(at(sph(0.06, '#F2C06B', { emissive: '#F2C06B' }), 0.2, 1.25, 0.1)); return g; },
-  phone_sculpture(o, t) { const g = new THREE.Group(); g.add(at(cyl(0.72, 0.82, 0.32, WHITE, 18), 0, 0.16, 0), at(box(0.92, 1.48, 0.13, DARK), 0, 1.06, 0)); const s = screen(0.8, 1.28, '☏ CALL', t); s.position.set(0, 1.06, 0.07); g.add(s); for (let i = 1; i <= 3; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.5 + i * 0.18, 0.022, 8, 32, Math.PI / 2), mat(t.accent, { emissive: t.accent })); r.position.set(0, 1.4, 0); r.rotation.z = Math.PI / 4; g.add(r); } return g; },
-  timer_display(o, t) { const g = new THREE.Group(); g.add(at(box(1.62, 1.02, 0.3, WHITE), 0, 1.02, 0), at(box(0.22, 0.52, 0.22, '#C9CED4'), 0, 0.26, 0)); const s = screen(1.42, 0.82, o.label || '25:00', { ...t, screen: t.accent }); s.position.set(0, 1.02, 0.16); g.add(s); return g; },
+  open_book(o, t) {
+    const g = new THREE.Group();
+    g.add(at(box(0.95, 0.12, 0.95, '#6E5035'), 0, 0.06, 0), at(cyl(0.28, 0.4, 0.8, '#8A6A4A', 12), 0, 0.46, 0), at(box(1.55, 0.08, 1.1, '#6E5035'), 0, 0.88, 0));
+    for (const s of [-1, 1]) { const pg = box(0.76, 0.06, 1.02, '#FAF2DE'); pg.position.set(s * 0.39, 0.96, 0); pg.rotation.z = s * -0.18; g.add(pg); }
+    g.add(at(box(0.08, 0.04, 1.1, t?.accent || '#E4B24A'), 0, 0.93, 0.04));
+    g.add(at(sph(0.09, '#F2C06B', { emissive: '#F2C06B' }), 0, 1.32, 0));
+    return g;
+  },
+  phone_sculpture(o, t) {
+    const g = new THREE.Group();
+    g.add(at(cyl(0.76, 0.88, 0.34, WHITE, 24), 0, 0.17, 0), at(cyl(0.7, 0.72, 0.04, t.accent, 24, { emissive: t.accent }), 0, 0.35, 0));
+    g.add(at(box(0.96, 1.56, 0.14, '#12161D'), 0, 1.12, 0));
+    const s = screen(0.84, 1.36, 'AI RECEPTION', t); s.position.set(0, 1.12, 0.075); g.add(s);
+    g.add(at(box(0.32, 0.07, 0.02, '#000000'), 0, 1.72, 0.08)); // Dynamic Island
+    for (let i = 1; i <= 3; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.55 + i * 0.2, 0.026, 8, 32, Math.PI / 2), mat(t.accent, { emissive: t.accent })); r.position.set(0, 1.45, 0); r.rotation.z = Math.PI / 4; g.add(r); }
+    return g;
+  },
+  timer_display(o, t) {
+    const g = new THREE.Group();
+    g.add(at(box(1.78, 1.12, 0.34, '#2A2F3A'), 0, 1.06, 0), at(box(1.7, 1.04, 0.36, '#F7F3EA'), 0, 1.06, -0.02), at(box(0.28, 0.56, 0.24, '#C9CED4'), 0, 0.28, 0));
+    const s = screen(1.5, 0.86, o.label || '25:00', { ...t, screen: t.accent }); s.position.set(0, 1.06, 0.18); g.add(s);
+    g.add(at(box(1.4, 0.06, 0.04, t.accent, { emissive: t.accent }), 0, 0.56, 0.18));
+    return g;
+  },
   rug(o, t) {
     const g = new THREE.Group(), c = o.color || t.accent;
     const r = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.025, 2.9), mat(c, { rough: 1 })); r.receiveShadow = true; r.position.y = 0.048;
@@ -207,30 +242,33 @@ export const WALL_TYPES = new Set(['screen_wall', 'poster', 'sign', 'window', 's
 export const PLATFORM_TYPES = new Set(['rug', 'stage']);
 
 /** Build the full room group. Returns { group, byId: Map<id, Object3D> }. */
-export function buildRoom(content) {
+export function buildRoom(content, opts = {}) {
   const room = content.room || {}, theme = { floor: '#EFE6D2', walls: '#F7F3EA', accent: '#4FC9B8', sign: '#F2C06B', screen: '#72C6BD', ...(room.theme || {}) };
+  const SW = opts.shellW || 12, SD = opts.shellD || 12, WH = opts.wallH || WALL_H;
   const group = new THREE.Group(); const byId = new Map();
   // slab + floor tiles
-  const slab = box(12.2, 0.4, 12.2, '#BFB6A4'); slab.position.set(6, -0.2, 6); group.add(slab);
+  const slab = box(SW + 0.2, 0.4, SD + 0.2, '#BFB6A4'); slab.position.set(SW / 2, -0.2, SD / 2); group.add(slab);
   const floorC = new THREE.Color(theme.floor);
-  for (let x = 0; x < 12; x++) for (let z = 0; z < 12; z++) {
+  for (let x = 0; x < SW; x++) for (let z = 0; z < SD; z++) {
     const c = floorC.clone().offsetHSL(0, 0, (x + z) % 2 ? -0.025 : 0);
     const tile = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.04, 0.98), new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 }));
     tile.position.set(x + 0.5, 0.02, z + 0.5); tile.receiveShadow = true; group.add(tile);
   }
-  // back walls with trim, wainscoted molding & ceiling track lights
-  const wn = box(12, WALL_H, 0.25, theme.walls); wn.position.set(6, WALL_H / 2, -0.125); group.add(wn);
-  const ww = box(0.25, WALL_H, 12, new THREE.Color(theme.walls).offsetHSL(0, 0, -0.04).getStyle()); ww.position.set(-0.125, WALL_H / 2, 6); group.add(ww);
-  group.add(at(box(12.3, 0.18, 0.35, theme.accent), 6.03, WALL_H + 0.09, -0.15));
-  group.add(at(box(0.35, 0.18, 12, theme.accent), -0.15, WALL_H + 0.09, 6));
-  group.add(at(box(12, 0.28, 0.05, '#FFFFFF'), 6, 0.14, 0.03), at(box(0.05, 0.28, 12, '#FFFFFF'), 0.03, 0.14, 6));
+  // back walls with trim, wainscoted molding, glowing cove LED strip & ceiling track lights
+  const wn = box(SW, WH, 0.25, theme.walls); wn.position.set(SW / 2, WH / 2, -0.125); group.add(wn);
+  const ww = box(0.25, WH, SD, new THREE.Color(theme.walls).offsetHSL(0, 0, -0.04).getStyle()); ww.position.set(-0.125, WH / 2, SD / 2); group.add(ww);
+  group.add(at(box(SW + 0.3, 0.2, 0.35, theme.accent), SW / 2 + 0.03, WH + 0.1, -0.15));
+  group.add(at(box(0.35, 0.2, SD, theme.accent), -0.15, WH + 0.1, SD / 2));
+  group.add(at(box(SW, 0.3, 0.05, '#FFFFFF'), SW / 2, 0.15, 0.03), at(box(0.05, 0.3, SD, '#FFFFFF'), 0.03, 0.15, SD / 2));
+  group.add(at(box(SW - 0.8, 0.06, 0.04, theme.accent, { emissive: theme.accent }), SW / 2, WH - 0.14, 0.04));
+  group.add(at(box(0.04, 0.06, SD - 0.8, theme.accent, { emissive: theme.accent }), 0.04, WH - 0.14, SD / 2));
   // studio ceiling rail + glowing spotlights
-  group.add(at(box(10.5, 0.06, 0.06, DARK), 6, WALL_H - 0.15, 0.6));
-  for (const lx of [2.5, 6, 9.5]) {
-    group.add(at(cyl(0.08, 0.1, 0.18, DARK, 10), lx, WALL_H - 0.22, 0.65), at(sph(0.06, '#FFE8A8', { emissive: '#FFE8A8' }), lx, WALL_H - 0.32, 0.68));
+  group.add(at(box(SW - 1.5, 0.06, 0.06, DARK), SW / 2, WH - 0.16, 0.65));
+  for (const lx of [2.5, SW * 0.4, SW * 0.65, SW - 2.5]) {
+    group.add(at(cyl(0.08, 0.1, 0.18, DARK, 10), lx, WH - 0.22, 0.68), at(sph(0.06, '#FFE8A8', { emissive: '#FFE8A8' }), lx, WH - 0.32, 0.7));
   }
-  // entrance mat
-  group.add(at(box(2, 0.03, 1.2, '#1B2430'), 6, 0.05, 11.3));
+  // entrance mat centered on the south door
+  group.add(at(box(2.4, 0.03, 1.3, '#1B2430'), SW / 2, 0.05, SD - 0.7));
 
   const platformTop = new Map(); // cell -> height of platform under it
   const objs = [...(room.objects || [])].sort((a, b) => (PLATFORM_TYPES.has(b.type) ? 1 : 0) - (PLATFORM_TYPES.has(a.type) ? 1 : 0));

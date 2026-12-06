@@ -122,26 +122,119 @@ export function buildInterior(spec) {
   // ---------- contents per kind ----------
   switch (kind) {
     case 'member': {
-      const room = spec.room, built = buildRoom(room.content || {});
+      const room = spec.room, slug = room.slug || '';
+      W = 18; D = 16; H = 4.8;
+      const built = buildRoom(room.content || {}, { shellW: W, shellD: D, wallH: H });
       root.add(built.group);
-      // low south + east walls with a door, so it reads as a closed room
-      const theme = built.theme, dw = 2.2, lw = 5;
-      root.add(boxB(lw, 0.9, 0.3, theme.walls, lw / 2, 0, 12.15), boxB(lw, 0.9, 0.3, theme.walls, 12 - lw / 2, 0, 12.15), boxB(0.3, 0.9, 12, theme.walls, 12.15, 0, 6));
-      root.add(boxB(0.25, 2.6, 0.35, theme.accent, 6 - dw / 2 - 0.12, 0, 12.15), boxB(0.25, 2.6, 0.35, theme.accent, 6 + dw / 2 + 0.12, 0, 12.15));
-      box(-1, -1, 13, 0); box(-1, -1, 0, 13); box(12, -1, 13, 13); box(-1, 12, 6 - dw / 2, 13); box(6 + dw / 2, 12, 13, 13);
+      const theme = built.theme, dw = 2.4, lw = (W - dw) / 2;
+      // Low south & east walls around the expanded 18×16 studio with wide south entrance at x = W/2
+      root.add(boxB(lw, 0.9, 0.3, theme.walls, lw / 2, 0, D + 0.15), boxB(lw, 0.9, 0.3, theme.walls, W - lw / 2, 0, D + 0.15), boxB(0.3, 0.9, D, theme.walls, W + 0.15, 0, D / 2));
+      root.add(boxB(0.28, 2.8, 0.36, theme.accent, W / 2 - dw / 2 - 0.14, 0, D + 0.15), boxB(0.28, 2.8, 0.36, theme.accent, W / 2 + dw / 2 + 0.14, 0, D + 0.15));
+      box(-1, -1, W + 1, 0); box(-1, -1, 0, D + 1); box(W, -1, W + 1, D + 1);
+      box(-1, D, W / 2 - dw / 2, D + 1); box(W / 2 + dw / 2, D, W + 1, D + 1);
       for (const o of room.content?.room?.objects || []) {
         if (WALL_TYPES.has(o.type)) continue;
         const [w0, d0] = CATALOG_SIZES[o.type] || [1, 1], rot = o.rotation || 0, [w, d] = rot % 180 === 0 ? [w0, d0] : [d0, w0];
         if (PLATFORM_TYPES.has(o.type)) { if (o.type === 'stage') plats.push({ x0: o.x, z0: o.y, x1: o.x + w, z1: o.y + d, y: 0.38 }); continue; }
         box(o.x + 0.1, o.y + 0.1, o.x + w - 0.1, o.y + d - 0.1, ['chair', 'bean_bag', 'sofa', 'armchair', 'coffee_table'].includes(o.type) ? 0.55 : undefined);
         if (['chair', 'armchair', 'sofa', 'bean_bag'].includes(o.type)) seats.push({ x: o.x + w / 2, z: o.y + d / 2, ry: -THREE.MathUtils.degToRad(rot), y: 0.05 });
-        if (o.interaction && o.interaction !== 'none') item('object', o.x + w / 2, o.y + d / 2, (o.label || o.type.replace(/_/g, ' ')).toUpperCase(), { obj: o, r: Math.max(w, d) / 2 + 1.2 });
+        if (o.interaction && o.interaction !== 'none') item('object', o.x + w / 2, o.y + d / 2, (o.label || o.type.replace(/_/g, ' ')).toUpperCase(), { obj: o, r: Math.max(w, d) / 2 + 1.25 });
       }
-      // laptop on a pedestal near the entrance (opens the member's site + guestbook)
-      const lp = new THREE.Group(); lp.add(boxB(0.9, 1, 0.7, theme.accent, 0, 0, 0)); const lt = F.laptop(); lt.position.y = 1; lp.add(lt); put(lp, 10.6, 10.4, -0.6, 0, [0.9, 0.7]);
-      item('laptop', 10.6, 10.4, 'LAPTOP: SITE & GUESTBOOK', { r: 1.7 });
+
+      // Helper for live-animated CanvasTexture screens & PCs inside every expanded member room
+      const addAnimScreen = (mode, w, h, x, y, z, ry = 0, rx = 0) => {
+        const cv = document.createElement('canvas'); cv.width = 512; cv.height = Math.round(512 * h / w);
+        const ctx = cv.getContext('2d'), tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+        const m = new THREE.Mesh(G.plane(w, h), new THREE.MeshBasicMaterial({ map: tex }));
+        m.position.set(x, y, z); m.rotation.y = ry; m.rotation.x = rx; m.userData.noOutline = true; m.userData.dynamic = true; root.add(m);
+        dyn.animScreens.push({ cv, ctx, tex, mode, label: room.name || slug, accent: theme.accent, last: -1 });
+      };
+
+      // Architectural ceiling trusses & studio lighting across the 18×16 hall
+      for (const tx of [4.5, 9, 13.5]) {
+        put(F.pendant(theme.accent), tx, 5.5, 0, H);
+        put(F.pendant(theme.accent), tx, 11.5, 0, H);
+      }
+
+      // East Wing: Giant Animated Live Monitor Wall + Interactive Multi-Screen Command PC
+      root.add(boxB(5.2, 2.7, 0.14, '#10151D', 15, 2.55, 0.12), mesh(G.box(5.3, 2.8, 0.04), glow(theme.accent, 0.35), 15, 2.55, 0.06, { noOutline: true }));
+      addAnimScreen(slug || 'studio', 4.9, 2.4, 15, 2.55, 0.21, 0);
+
+      // Interactive Animated Brand PC Workstation (east wing)
+      const pcDesk = new THREE.Group();
+      pcDesk.add(boxB(3.0, 0.9, 1.1, '#1A2434', 0, 0, 0), boxB(3.12, 0.07, 1.18, theme.accent, 0, 0.9, 0));
+      pcDesk.add(boxB(1.75, 1.05, 0.08, '#0D131D', 0, 1.48, -0.32));
+      pcDesk.add(boxB(0.75, 0.04, 0.28, '#2C3748', 0, 0.99, 0.18), boxB(0.28, 0.56, 0.52, '#10151D', 1.18, 0.28, 0));
+      put(pcDesk, 15.0, 3.6, 0, 0, [3.0, 1.1]);
+      addAnimScreen(slug || 'studio', 1.62, 0.92, 15.0, 1.48, 3.33, 0, -0.06);
+      put(F.chair(theme.accent), 15.0, 4.9, Math.PI, 0, [0.55, 0.55, 0.55]);
+      seats.push({ x: 15.0, z: 4.9, ry: Math.PI, y: 0.05 });
+
+      const appLabel = {
+        'tommyyipxyz': '🎬 FILM VIDEO & YOUTUBE STUDIO',
+        'colateral': '🧠 OPEN COLATERAL CANVAS PC',
+        'breezedeploy': '🚀 OPEN DEPLOY TERMINAL PC',
+        'vital': '💪 VITAL WORKOUT & HYDRATION PC',
+        'dollarvibeclub': '🪙 DOLLARVIBECLUB SQUARE PC',
+        'b2g-pomodoro': '⏱️ B2G 25:00 FOCUS STUDIO PC',
+        'novafront': '📅 NOVAFRONT PORTFOLIO & BOOKING PC',
+        'hey-quad': '📞 HEY QUAD AI RECEPTIONIST PC',
+        'yiplabs-be': '🧱 YIPLABS WORDPRESS STUDIO PC',
+        'vestige': '📜 VESTIGE MYTH & AUDIO CODEX PC',
+      }[slug] || `🖥️ OPEN ${room.name.toUpperCase()} WORKSPACE`;
+      item('room_app', 15.0, 4.2, appLabel, { r: 2.3, slug, room });
+
+      // Laptop pedestal near south-right entrance + cozy lounge seating corner
+      const lp = new THREE.Group(); lp.add(boxB(0.95, 1.0, 0.75, theme.accent, 0, 0, 0)); const lt = F.laptop(); lt.position.y = 1.0; lp.add(lt);
+      put(lp, 16.4, 14.2, -0.55, 0, [0.95, 0.75]);
+      item('laptop', 16.4, 14.2, 'LAPTOP: SITE & GUESTBOOK', { r: 1.8 });
+      put(F.sofa(theme.accent, 2.8), 2.4, 14.2, 0, 0, [2.8, 0.9, 0.55]); seats.push({ x: 2.4, z: 14.2, ry: 0, y: 0.05 });
+      put(F.plant(1.1), 17.1, 1.0, 0, 0, [0.5, 0.5]);
+      put(F.plant(1.1), 17.1, 15.0, 0, 0, [0.5, 0.5]);
+
+      // Brand-custom 3D kinetic centerpiece & extra specialist NPC in the East Lounge (x: 13..17, z: 7.5..12.5)
+      if (slug === 'tommyyipxyz') {
+        put(F.rug('#E5484D', 4.4, 4.4), 15.0, 9.6, 0, 0);
+        // Pro filming rig + twin studio lights + clapboard kiosk + direct @TOMMYYIPXYZ YouTube screen
+        const camRig = new THREE.Group();
+        camRig.add(cyl(0.05, 0.05, 1.35, '#242A34', 0, 0, 0, { seg: 8 }), boxB(0.55, 0.36, 0.42, '#1A1F29', 0, 1.35, 0), cyl(0.14, 0.16, 0.38, '#11161E', 0, 1.52, 0.34, { rx: Math.PI / 2, seg: 14 }));
+        const recDot = mesh(G.sph(0.08, 0), glow('#FF3B30', 1.4), 0.22, 1.78, 0.1, { noOutline: true }); recDot.userData.dynamic = true; camRig.add(recDot);
+        put(camRig, 13.6, 11.2, 0.55, 0, [0.7, 0.7]);
+        const ring = new THREE.Group(); ring.add(cyl(0.03, 0.03, 1.7, '#222', 0, 0, 0), mesh(G.torus(0.38, 0.055, 10, 28), glow('#FFF4E0', 1.1), 0, 1.75, 0));
+        put(ring, 16.4, 11.2, -0.5, 0, [0.5, 0.5]);
+        const ytStand = new THREE.Group(); ytStand.add(boxB(2.4, 1.5, 0.14, '#151922', 0, 1.3, 0), boxB(0.25, 0.65, 0.25, '#2B3242', 0, 0, 0));
+        put(ytStand, 15.0, 8.2, 0, 0, [2.4, 0.5]);
+        addAnimScreen('youtube_wall', 2.2, 1.3, 15.0, 1.3, 8.29, 0);
+        put(F.chair('#E5484D'), 15.0, 10.6, Math.PI, 0, [0.55, 0.55, 0.55]); seats.push({ x: 15.0, z: 10.6, ry: Math.PI, y: 0.05 });
+        item('youtube_app', 15.0, 9.2, '▶ OPEN @TOMMYYIPXYZ YOUTUBE (APPLE PHONE)', { r: 2.2 });
+        item('film_video', 13.8, 11.2, '🎬 FILM & EDIT VIDEO IN STUDIO', { r: 2.0 });
+        npc('artist', 'TOMMY (CREATOR)', 16.6, 9.2, -0.7, 'HEY! STEP UP TO THE CAMERA TO FILM A LIVE BUILD VIDEO OR OPEN @TOMMYYIPXYZ ON YOUTUBE!');
+      } else if (slug === 'dollarvibeclub') {
+        const ped = new THREE.Group(); ped.add(boxB(1.8, 0.9, 1.8, '#2A2218', 0, 0, 0), boxB(1.9, 0.08, 1.9, '#E4B24A', 0, 0.9, 0));
+        put(ped, 15.0, 9.6, 0, 0, [1.8, 1.8]);
+        const coin = mesh(G.cyl(0.7, 0.7, 0.16, 20), glow('#F2C06B', 0.8), 15.0, 1.85, 9.6, { rx: Math.PI / 2 }); coin.userData.dynamic = true; root.add(coin); dyn.spin.push(coin);
+        put(F.sofa('#E4B24A', 2.6), 15.0, 12.2, Math.PI, 0, [2.6, 0.9, 0.55]); seats.push({ x: 15.0, z: 12.2, ry: Math.PI, y: 0.05 });
+        npc('mayor', 'VIBE CLUB LEAD', 16.8, 8.6, -0.6, 'WELCOME TO DOLLARVIBECLUB! THIS VIRTUAL SQUARE IS OUR COMMUNITY HUB — SEPARATE FROM TOMMY\'S YOUTUBE!');
+      } else {
+        const holo = new THREE.Group(); holo.add(boxB(1.8, 0.85, 1.8, '#1A2434', 0, 0, 0), mesh(G.box(1.9, 0.06, 1.9), glow(theme.accent, 0.8), 0, 0.86, 0, { noOutline: true }));
+        put(holo, 15.0, 9.6, 0, 0, [1.8, 1.8]);
+        const orb = mesh(G.torus(0.65, 0.12, 8, 22), glow(theme.accent, 0.9), 15.0, 1.65, 9.6); orb.userData.dynamic = true; root.add(orb); dyn.spin.push(orb);
+        put(F.sofa(theme.accent, 2.4), 15.0, 12.2, Math.PI, 0, [2.4, 0.9, 0.55]); seats.push({ x: 15.0, z: 12.2, ry: Math.PI, y: 0.05 });
+        const specialist = {
+          'colateral': ['NIC VANDEWETERING', 'WELCOME TO COLATERAL! CLICK THE AI CANVAS WORKBENCH PC TO ARRANGE LIVE AI TOOLS OR VISIT COLATERALAI.COM!'],
+          'breezedeploy': ['DEPLOY ENGINEER', 'SAY A CHAT COMMAND AT THE DEPLOY PC TO LAUNCH CONTAINERS OR VISIT BREEZEDEPLOY.DEV!'],
+          'vital': ['COACH VITAL', 'LOG YOUR WORKOUT, WATER & MEALS AT THE VITAL TRACKER PC OR TRY THE TREADMILLS FOR A SPEED BOOST!'],
+          'b2g-pomodoro': ['FOCUS GUIDE', 'SIT BY THE PAINTED SCENERY WINDOW AND START A 25:00 FOCUS SESSION AT THE POMODORO PC!'],
+          'novafront': ['STUDIO DESIGNER', 'PREVIEW FREELANCER PORTFOLIOS AND BOOK A CLIENT CALL RIGHT FROM OUR DESIGN PC!'],
+          'hey-quad': ['AI RECEPTIONIST', 'RING THE HEY QUAD SWITCHBOARD PC TO HEAR OUR AI VOICE RECEPTIONIST IN ACTION!'],
+          'yiplabs-be': ['HUNTER · YIPLABS', 'CUSTOM GUTENBERG BLOCKS & FAST WORDPRESS ENGINEERING — TEST OUR STACK AT THE STUDIO PC!'],
+          'vestige': ['CURATOR ATHENA', 'EXPLORE THE ILLUSTRATED HISTORY & MYTH CODEX — READ OR LISTEN ALOUD AT THE CODEX PC!'],
+        }[slug] || ['STUDIO SPECIALIST', `WELCOME TO ${room.name.toUpperCase()}! TRY THE ANIMATED WORKSTATION PC TO LAUNCH OUR INTERACTIVE TOOLS!`];
+        npc('guide', specialist[0], 16.8, 8.6, -0.6, specialist[1]);
+      }
+
       npc('host', room.name.toUpperCase(), 3, 9.5, 0.8, null, { host: true, outfit: npcOutfit(room.slug, theme.accent) });
-      W = 12; D = 12; break;
+      break;
     }
     case 'mart': {
       for (let i = 0; i < 3; i++) { put(F.shelf(cols.slice(i, i + 5)), 3.4 + i * 3.6, 4.1, 0, 0, [3, 0.7]); put(F.shelf(cols.slice(i + 2, i + 7)), 3.4 + i * 3.6, 5.2, Math.PI, 0, [3, 0.7]); }
@@ -583,8 +676,8 @@ export function buildInterior(spec) {
   // ---------- bake + lights ----------
   const baked = bakeGroup(root); scene.remove(root); scene.add(baked);
   const hemi = new THREE.HemisphereLight('#FFF6E6', '#5B4A3A', 0.85); scene.add(hemi);
-  const key = new THREE.DirectionalLight('#FFF1DC', 0.95); key.position.set(W * 0.2 - 4, 14, D + 6); key.target.position.set(W / 2, 0, D / 2); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 50 }); key.shadow.bias = -0.0008; key.shadow.normalBias = 0.03; scene.add(key, key.target);
-  const warm = new THREE.PointLight(kind === 'arcade' || kind === 'cinema' ? '#B07BE0' : '#FFD9A0', kind === 'arcade' || kind === 'cinema' ? 7 : 4.5, 20, 1.2); warm.position.set(W / 2, H - 0.5, D / 2); scene.add(warm);
+  const key = new THREE.DirectionalLight('#FFF1DC', 0.95); key.position.set(W * 0.2 - 4, 16, D + 6); key.target.position.set(W / 2, 0, D / 2); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 55 }); key.shadow.bias = -0.0008; key.shadow.normalBias = 0.03; scene.add(key, key.target);
+  const warm = new THREE.PointLight(kind === 'arcade' || kind === 'cinema' ? '#B07BE0' : '#FFD9A0', kind === 'arcade' || kind === 'cinema' ? 7 : 5.0, 28, 1.1); warm.position.set(W / 2, H - 0.5, D / 2); scene.add(warm);
   const bg = kind === 'arcade' || kind === 'cinema' ? '#120E20' : shade(accent, 0.18); scene.background = new THREE.Color(bg); scene.fog = new THREE.Fog(bg, 30, 60);
 
   // ---------- NPCs ----------
@@ -608,7 +701,7 @@ export function buildInterior(spec) {
     scene, kind, name: spec.name, W, D, H, items, seats, chars, spawn, exitZ: D + 0.5, groundAt, blockedAt, collide, screens: dyn.screens,
     update(dt, t, px, pz) {
       for (const f of dyn.flames) f.scale.set(1 + Math.sin(t * 13 + f.userData.flame) * 0.12, 0.85 + Math.sin(t * 9 + f.userData.flame * 2) * 0.2, 1);
-      for (const c of dyn.spin) { if (c.dog) { c.dog.update(dt, { sit: Math.sin(t * 0.3 + c.dog.root.position.x) > 0, wag: 1, bark: Math.random() < dt * 0.15 }); continue; } c.rotation.y += Math.sin(t * 0.7 + c.position.x) * dt; c.position.y = Math.abs(Math.sin(t * 6 + c.position.x)) * 0.05; }
+      for (const c of dyn.spin) { if (c.dog) { c.dog.update(dt, { sit: Math.sin(t * 0.3 + c.dog.root.position.x) > 0, wag: 1, bark: Math.random() < dt * 0.15 }); continue; } c.userData.baseY ??= c.position.y; c.rotation.y += dt * 1.15; c.position.y = c.userData.baseY + Math.abs(Math.sin(t * 3 + c.position.x)) * 0.08; }
       for (const c of chars) { const d = Math.hypot(px - c.x, pz - c.z); const want = d < 5 ? Math.atan2(px - c.x, pz - c.z) : c.baseRy; let dr = want - c.char.root.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); c.char.root.rotation.y += dr * Math.min(1, dt * 4); c.char.update(dt, {}); }
       warm.intensity = (kind === 'arcade' ? 6.5 + Math.sin(t * 3) * 1.5 : warm.intensity);
       if (dyn.animScreens?.length) {
@@ -616,30 +709,44 @@ export function buildInterior(spec) {
           if (t - sc.last < 0.1) continue;
           sc.last = t;
           const g = sc.ctx, cw = sc.cv.width, ch = sc.cv.height;
-          g.fillStyle = '#0A101B'; g.fillRect(0, 0, cw, ch);
+          g.fillStyle = sc.mode === 'youtube_wall' ? '#0F0F0F' : '#0A101B'; g.fillRect(0, 0, cw, ch);
           g.strokeStyle = 'rgba(92,225,230,0.12)'; g.lineWidth = 1;
           for (let x = 0; x < cw; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, ch); g.stroke(); }
           for (let y = 0; y < ch; y += 24) { g.beginPath(); g.moveTo(0, y); g.lineTo(cw, y); g.stroke(); }
-          g.fillStyle = sc.mode === 'winos' ? '#1E3A5F' : '#132238'; g.fillRect(0, 0, cw, 28);
-          g.fillStyle = Math.sin(t * 4) > 0 ? '#7EE04A' : '#5CE1E6'; g.fillRect(10, 9, 10, 10);
+          const hdrBg = sc.mode === 'youtube_wall' || sc.mode === 'tommyyipxyz' ? '#CC0000' : sc.mode === 'winos' ? '#1E3A5F' : '#132238';
+          g.fillStyle = hdrBg; g.fillRect(0, 0, cw, 30);
+          g.fillStyle = Math.sin(t * 4) > 0 ? '#7EE04A' : (sc.accent || '#5CE1E6'); g.fillRect(10, 9, 10, 12);
           g.fillStyle = '#F7F3EA'; g.font = 'bold 14px monospace';
-          const hdr = sc.mode === 'mega' ? 'VIBE TRIBE // ADMIN COMMAND CENTER // LIVE TELEMETRY'
-            : sc.mode === 'winos' ? 'ADMIN WINDOWS OS v2.6 [ONLINE]'
-            : sc.mode === 'queue' ? 'REVIEW QUEUE & ROOM APPROVALS'
-            : sc.mode === 'mcp' ? 'MCP SERVER: 40 TOOLS ACTIVE' : 'SYSTEM NODE MONITOR';
-          g.fillText(hdr, 28, 19);
+          const hdrMap = {
+            mega: 'VIBE TRIBE // ADMIN COMMAND CENTER // LIVE TELEMETRY',
+            winos: 'ADMIN WINDOWS OS v2.6 [ONLINE]',
+            queue: 'REVIEW QUEUE & ROOM APPROVALS',
+            mcp: 'MCP SERVER: 40 TOOLS ACTIVE',
+            youtube_wall: '▶ YOUTUBE · @TOMMYYIPXYZ · 305K SUBS · ON AIR',
+            tommyyipxyz: '▶ @TOMMYYIPXYZ · LIVE AI STUDIO [REC ●]',
+            colateral: 'COLATERAL.COM // SHARED AI CANVAS WORKBENCH',
+            breezedeploy: 'BREEZEDEPLOY.DEV // CHAT-TO-CLOUD DEPLOY ENGINE',
+            vital: 'VITAL // WORKOUTS · NUTRITION · HYDRATION LIVE',
+            dollarvibeclub: '$DOLLARVIBECLUB.COM // COMMUNITY SQUARE HQ',
+            'b2g-pomodoro': 'B2GPOMODORO.ME // FOCUS SESSION 25:00 · PAINTED HILLS',
+            novafront: 'NOVAFRONT.CC // FREELANCE PORTFOLIOS & BOOKINGS',
+            'hey-quad': 'HEYQUAD.COM // AI VOICE RECEPTIONIST SWITCHBOARD',
+            'yiplabs-be': 'YIPLABS.BE // HUNTER CUSTOM WORDPRESS ARCHITECTURE',
+            vestige: 'LEARNVESTIGE.APP // HISTORY & MYTH AUDIO ARCHIVE',
+          };
+          g.fillText(hdrMap[sc.mode] || `${(sc.label || 'STUDIO').toUpperCase()} // LIVE MONITOR`, 28, 20);
           for (let i = 0; i < 12; i++) {
-            const bh = 16 + Math.abs(Math.sin(t * 2.5 + i * 0.7)) * (ch * 0.45);
-            g.fillStyle = i % 3 === 0 ? '#F2C06B' : '#5CE1E6';
+            const bh = 16 + Math.abs(Math.sin(t * 2.5 + i * 0.7)) * (ch * 0.44);
+            g.fillStyle = i % 3 === 0 ? '#F2C06B' : (sc.accent || '#5CE1E6');
             g.fillRect(18 + i * ((cw - 36) / 12), ch - 18 - bh, Math.max(8, (cw - 80) / 14), bh);
           }
-          g.strokeStyle = '#7EE04A'; g.lineWidth = 3; g.beginPath();
+          g.strokeStyle = sc.mode === 'youtube_wall' ? '#FF4B40' : '#7EE04A'; g.lineWidth = 3; g.beginPath();
           for (let x = 14; x < cw - 14; x += 10) {
             const yy = ch * 0.45 + Math.sin(x * 0.04 + t * 5) * (ch * 0.16);
             if (x === 14) g.moveTo(x, yy); else g.lineTo(x, yy);
           }
           g.stroke();
-          g.fillStyle = 'rgba(92,225,230,0.14)'; g.fillRect(0, (t * 140) % ch, cw, 4);
+          g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(0, (t * 140) % ch, cw, 4);
           sc.tex.needsUpdate = true;
         }
       }

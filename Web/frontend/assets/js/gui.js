@@ -216,20 +216,46 @@ export function drawMap(cv, { cx = 40, cz = 0, span = 900, round = false, detail
   return { X, Y, s, hit };
 }
 
-// ---------- phone ----------
+// ---------- phone (Apple Glass UI + Dynamic Island + 1:1 Tommy YouTube) ----------
 const APPS = [
-  ['map', '🗺', 'Map', '#5AC8FF'], ['order', '🚗', 'Order', '#2FA394'], ['emergency', '🚨', '911', '#E2574C'], ['quests', '📜', 'Quests', '#F2C06B'],
-  ['events', '🎉', 'Events', '#E86AA6'], ['travel', '🌀', 'Travel', '#B07BE0'], ['shop', '🛍', 'Shop', '#7EE04A'], ['wardrobe', '👕', 'Wardrobe', '#2FA394'],
-  ['camera', '📷', 'Camera', '#3D7FD9'], ['radio', '📻', 'Radio', '#F29A4A'], ['messages', '💬', 'Messages', '#4C9A4A'], ['wallet', '🪙', 'Wallet', '#F2C06B'],
-  ['emotes', '😀', 'Emotes', '#FF8A3D'], ['settings', '⚙', 'Settings', '#9AA3AD'],
+  ['youtube', '▶', 'YouTube', '#FF0033'], ['map', '🗺', 'Map', '#5AC8FF'], ['order', '🚗', 'Order', '#2FA394'], ['emergency', '🚨', '911', '#FF3B30'],
+  ['quests', '📜', 'Quests', '#FF9F0A'], ['events', '🎉', 'Events', '#FF375F'], ['travel', '🌀', 'Travel', '#AF52DE'], ['shop', '🛍', 'Shop', '#34C759'],
+  ['wardrobe', '👕', 'Wardrobe', '#30B0C7'], ['camera', '📷', 'Camera', '#007AFF'], ['radio', '📻', 'Radio', '#FF9500'], ['messages', '💬', 'Messages', '#34C759'],
+  ['wallet', '🪙', 'Wallet', '#FFCC00'], ['emotes', '😀', 'Emotes', '#FF6B35'], ['settings', '⚙', 'Settings', '#8E8E93'],
 ];
 export function openPhone(app = 'home') {
+  audio.sfx.applePop?.();
   const bar = h('div', { class: 'ph-bar' }), scr = h('div', { class: 'ph-screen' });
-  const el = h('div', { class: 'device phone', role: 'dialog', 'aria-label': 'Phone' }, h('div', { class: 'ph-notch' }), bar, scr,
-    h('div', { class: 'ph-nav' }, h('button', { type: 'button', 'aria-label': 'Back', onclick: () => { audio.sfx.click(); show(cur === 'home' ? 'home' : 'home'); } }, '‹'), h('button', { type: 'button', class: 'ph-homebtn', 'aria-label': 'Home', onclick: () => { audio.sfx.click(); show('home'); } }), h('button', { type: 'button', 'aria-label': 'Close phone', onclick: () => closeDevice() }, '✕')));
+  const diLabel = h('span', { style: 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis' }, 'VibeOS');
+  const di = h('button', {
+    type: 'button',
+    class: 'ph-island',
+    'aria-label': 'Dynamic Island',
+    onclick: () => { audio.sfx.applePop?.(); di.classList.toggle('expanded'); },
+  }, h('span', { class: 'cam-lens' }), diLabel, h('span', { class: 'di-eq' }, h('i'), h('i'), h('i')));
+
+  const el = h('div', { class: 'device phone', role: 'dialog', 'aria-label': 'Phone' }, di, bar, scr,
+    h('div', { class: 'ph-nav' },
+      h('button', { type: 'button', 'aria-label': 'Back', onclick: () => { audio.sfx.applePop?.(); show('home'); } }, '‹'),
+      h('button', { type: 'button', class: 'ph-homebtn', 'aria-label': 'Home', onclick: () => { audio.sfx.applePop?.(); show('home'); } }),
+      h('button', { type: 'button', 'aria-label': 'Close phone', onclick: () => closeDevice() }, '✕')));
   let cur = 'home', tick = 0, raf = 0;
-  const paintBar = () => fill(bar, h('b', {}, gameClock()), h('span', { class: 'grow' }), h('span', {}, `🪙 ${P.save.coins}`), h('span', { 'aria-hidden': 'true' }, ' ▂▄▆ '));
-  function show(id) { cur = id; cancelAnimationFrame(raf); paintBar(); const f = PHONE[id] || PHONE.home; fill(scr, f(show, (r) => { raf = r; })); scr.scrollTop = 0; scr.dataset.app = id; }
+  const paintBar = () => {
+    const ev = eventState();
+    fill(bar, h('b', {}, gameClock()), h('span', { class: 'grow' }), h('span', {}, `🪙 ${P.save.coins}`), h('span', { 'aria-hidden': 'true' }, ' 5G ▮'));
+    if (cur === 'youtube') { diLabel.textContent = '@TOMMYYIPXYZ'; di.classList.add('expanded'); }
+    else if (ev.live) { diLabel.textContent = `LIVE · ${ev.live.name}`; di.classList.add('expanded'); }
+    else { diLabel.textContent = 'VibeOS'; di.classList.remove('expanded'); }
+  };
+  function show(id) {
+    cur = id; cancelAnimationFrame(raf);
+    el.dataset.darkBar = id === 'youtube' ? '1' : '0';
+    el.dataset.lightBar = (id !== 'home' && id !== 'youtube') ? '1' : '0';
+    paintBar();
+    const f = PHONE[id] || PHONE.home;
+    fill(scr, f(show, (r) => { raf = r; }));
+    scr.scrollTop = 0; scr.dataset.app = id;
+  }
   tick = setInterval(paintBar, 1000); PHONE_SHOW = show;
   mount('phone', el, () => { clearInterval(tick); cancelAnimationFrame(raf); });
   show(app);
@@ -238,12 +264,105 @@ const head = (title, sub) => h('header', { class: 'ap-head' }, px(title, 3), sub
 const PHONE = {
   home(show) {
     const ev = eventState(), q = P.activeQuests()[0];
+    const dockIds = new Set(['youtube', 'map', 'travel', 'messages']);
+    const gridApps = APPS.filter(([id]) => !dockIds.has(id));
+    const dockApps = APPS.filter(([id]) => dockIds.has(id));
+    const mkApp = ([id, ic, label, col]) => h('button', { type: 'button', class: 'ph-app', onclick: () => { audio.sfx.applePop?.(); show(id); } },
+      h('span', { class: 'ic', style: `--c:${col}` }, ic, id === 'messages' && P.unread() ? h('em', {}, P.unread()) : null), label);
     return [
-      h('div', { class: 'ph-widget' }, ev.live ? h('div', { class: 'live' }, h('i', {}), `LIVE · ${ev.live.name} · ${ev.live.where}`, h('small', {}, `${fmtS(ev.live.left)} left`)) : h('div', {}, `Next: ${ev.next.name} in ${fmtS(ev.next.in)}`, h('small', {}, ev.next.where)),
-        q ? h('div', { class: 'q' }, `📜 ${q.title}: ${q.goal} (${P.qs(q.id).n}/${q.need})`) : h('div', { class: 'q' }, 'No active quest. Look for characters with a ! tag.')),
-      h('div', { class: 'ph-grid' }, APPS.map(([id, ic, label, col]) => h('button', { type: 'button', class: 'ph-app', onclick: () => { audio.sfx.click(); show(id); } },
-        h('span', { class: 'ic', style: `--c:${col}` }, ic, id === 'messages' && P.unread() ? h('em', {}, P.unread()) : null), label))),
+      h('div', { class: 'ph-widget' },
+        ev.live ? h('div', { class: 'live' }, h('i', {}), `LIVE · ${ev.live.name} · ${ev.live.where}`, h('small', {}, `${fmtS(ev.live.left)} left`))
+          : h('div', {}, `Next: ${ev.next.name} in ${fmtS(ev.next.in)}`, h('small', {}, ev.next.where)),
+        q ? h('div', { class: 'q' }, `📜 ${q.title}: ${q.goal} (${P.qs(q.id).n}/${q.need})`)
+          : h('div', { class: 'q' }, 'Explore all 10 studios, film in Tommy’s lab or tap YouTube ▶')),
+      h('div', { class: 'ph-grid' }, gridApps.map(mkApp)),
+      h('div', { class: 'ph-dock' }, dockApps.map(mkApp)),
     ];
+  },
+  youtube(show, setRaf) {
+    let tab = 'videos', playing = true, subbed = localStorage.getItem('vt.yt.sub') === '1';
+    const box = h('div');
+    const studioTakes = (() => { try { return JSON.parse(localStorage.getItem('vt.tommy.takes') || '[]'); } catch { return []; } })();
+    const vids = [
+      ...studioTakes.map(t => ({ title: `🎬 [Your Studio Take] ${t.title}`, views: 'Just filmed in Vibe Tribe', dur: `0:${String(t.sec).padStart(2, '0')}`, desc: 'Recorded live inside TOMMYYIPXYZ Studio!' })),
+      { title: 'Watch a build from first prompt to working app (Full Fixes)', views: '305K subscribers · Replay', dur: '42:18', desc: 'Including every real debug & deployment fix that short tutorials skip.' },
+      { title: 'Building Vibe Tribe: Islands, 40 MCP Tools & Admin Control OS', views: 'Live AI Coding Stream · Belgium', dur: '1:18:04', desc: 'Step-by-step live build with Claude Code, Breezedeploy & Three.js.' },
+    ];
+    let curVid = 0;
+
+    const paint = () => {
+      const subBtn = h('button', {
+        type: 'button',
+        style: `padding:7px 14px;border-radius:99px;border:0;font:700 12px system-ui;cursor:pointer;background:${subbed ? '#272727' : '#fff'};color:${subbed ? '#fff' : '#0F0F0F'}`,
+        onclick: () => { subbed = !subbed; localStorage.setItem('vt.yt.sub', subbed ? '1' : '0'); audio.sfx.chime?.(subbed); toast(subbed ? 'Subscribed to @TOMMYYIPXYZ 🔔' : 'Unsubscribed'); paint(); },
+      }, subbed ? '🔔 Subscribed' : 'Subscribe');
+
+      const cv = h('canvas', { width: 320, height: 180, style: 'width:100%;height:100%;display:block' });
+      const ctx = cv.getContext('2d');
+      const drawPlayer = (ms) => {
+        const t = playing ? ms * 0.001 : 1.2, cw = cv.width, ch = cv.height;
+        ctx.fillStyle = '#0B0F17'; ctx.fillRect(0, 0, cw, ch);
+        for (let i = 0; i < 16; i++) {
+          const bh = 12 + Math.abs(Math.sin(t * 3.6 + i * 0.65)) * 78;
+          ctx.fillStyle = i % 3 === 0 ? '#FF0033' : (i % 2 ? '#F2C06B' : '#5CE1E6');
+          ctx.fillRect(16 + i * 18, ch - 28 - bh, 11, bh);
+        }
+        ctx.fillStyle = '#FF0033'; ctx.fillRect(12, 12, 54, 18);
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 10px system-ui'; ctx.fillText('● LIVE AI', 18, 24);
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 12px system-ui'; ctx.fillText('@TOMMYYIPXYZ · Belgium', 74, 25);
+        ctx.fillStyle = '#C2D0E2'; ctx.font = '11px system-ui'; ctx.fillText(vids[curVid].title.slice(0, 42), 14, ch - 10);
+        if (playing && cv.isConnected) setRaf(requestAnimationFrame(drawPlayer));
+      };
+      setRaf(requestAnimationFrame(drawPlayer));
+
+      const bodyNode = tab === 'community'
+        ? h('div', { style: 'padding:12px 14px;display:grid;gap:10px' },
+            h('div', { style: 'background:#181818;border:1px solid #2A2A2A;border-radius:12px;padding:12px' },
+              h('b', { style: 'font-size:13px' }, 'TOMMYYIPXYZ · Belgium'),
+              h('p', { style: 'font-size:12px;color:#CCC;margin:6px 0' }, 'YouTube channel for people building with AI. Watch a build from first prompt to working app, including the fixes that short tutorials skip.'),
+              h('p', { style: 'font-size:11.5px;color:#F2C06B;margin:0' }, 'Channel reach on 3 Dec 2026: 305K YouTube subscribers')),
+            h('div', { style: 'background:#181818;border:1px solid #2A2A2A;border-radius:12px;padding:12px;display:grid;gap:6px' },
+              h('b', { style: 'font-size:13px;color:#E4B24A' }, 'DollarVibeClub (Separate Community Destination)'),
+              h('span', { style: 'font-size:12px;color:#BBB' }, 'Meet the Vibe Club community at dollarvibeclub.com.'),
+              h('a', { href: 'https://dollarvibeclub.com', target: '_blank', rel: 'noopener', style: 'color:#5CE1E6;font:700 12px system-ui' }, 'Visit dollarvibeclub.com ↗')))
+        : [
+            h('div', { class: 'yt-card' },
+              h('div', { class: 'thumb' }, cv),
+              h('div', { class: 'meta' },
+                h('b', { style: 'font-size:13px' }, vids[curVid].title),
+                h('span', { style: 'font-size:11.5px;color:#AAA' }, `${vids[curVid].views} · ${vids[curVid].dur}`),
+                h('div', { style: 'display:flex;gap:8px;margin-top:6px;flex-wrap:wrap' },
+                  h('button', { type: 'button', style: 'background:#272727;color:#fff;border:0;border-radius:8px;padding:6px 10px;font:700 11.5px system-ui;cursor:pointer', onclick: () => { playing = !playing; audio.sfx.applePop?.(); if (playing) setRaf(requestAnimationFrame(drawPlayer)); } }, playing ? '⏸ Pause' : '▶ Play'),
+                  h('a', { href: 'https://youtube.com/@TOMMYYIPXYZ', target: '_blank', rel: 'noopener', style: 'background:#FF0033;color:#fff;border-radius:8px;padding:6px 11px;font:700 11.5px system-ui;text-decoration:none' }, 'Watch on YouTube ↗')))),
+            ...vids.map((v, i) => h('button', {
+              type: 'button',
+              style: `width:calc(100% - 28px);margin:6px 14px;text-align:left;background:${i === curVid ? '#232323' : '#151515'};border:1px solid ${i === curVid ? '#FF0033' : '#262626'};border-radius:10px;padding:9px 11px;color:#fff;cursor:pointer;display:grid;gap:3px`,
+              onclick: () => { curVid = i; playing = true; audio.sfx.applePop?.(); paint(); },
+            }, h('b', { style: 'font-size:12px' }, v.title), h('small', { style: 'color:#AAA;font-size:11px' }, `${v.views} · ${v.dur}`))),
+          ];
+
+      fill(box,
+        h('div', { class: 'yt-top' },
+          h('span', { class: 'yt-logo' }, h('i', {}, '▶'), 'YouTube'),
+          h('span', { style: 'flex:1;background:#222;color:#AAA;border-radius:99px;padding:4px 10px;font-size:11px' }, '🔍 youtube.com/@TOMMYYIPXYZ')),
+        h('div', { class: 'yt-banner' },
+          h('span', { style: 'font:900 13px monospace;color:#F2C06B;letter-spacing:.06em' }, 'TOMMYYIPXYZ · LIVE AI BUILDS'),
+          h('span', { style: 'font:700 10.5px system-ui;background:rgba(0,0,0,.55);padding:3px 7px;border-radius:6px' }, '🇧🇪 Belgium')),
+        h('div', { class: 'yt-chan' },
+          h('div', { class: 'yt-ava' }, 'TY'),
+          h('div', { style: 'flex:1;min-width:0' },
+            h('div', { style: 'font:900 15px system-ui' }, 'TOMMYYIPXYZ'),
+            h('div', { style: 'font-size:11px;color:#AAA' }, '@TOMMYYIPXYZ · 305K subscribers · 3 Dec 2026'),
+            h('div', { style: 'display:flex;gap:6px;margin-top:6px;align-items:center' },
+              subBtn,
+              h('a', { href: 'https://youtube.com/@TOMMYYIPXYZ', target: '_blank', rel: 'noopener', style: 'padding:7px 10px;border-radius:99px;background:#272727;color:#5CE1E6;font:700 11px system-ui;text-decoration:none' }, 'Channel ↗')))),
+        h('div', { class: 'yt-tabs' },
+          [['videos', 'Videos'], ['live', 'Live Builds'], ['community', 'About & Links']].map(([id, lbl]) =>
+            h('button', { type: 'button', class: tab === id ? 'on' : '', onclick: () => { tab = id; audio.sfx.applePop?.(); paint(); } }, lbl))),
+        bodyNode);
+    };
+    paint();
+    return box;
   },
   map(show, setRaf) {
     const cv = h('canvas', { width: 640, height: 480, class: 'ph-map', 'aria-label': 'Interactive 2D map of the islands' });

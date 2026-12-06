@@ -123,25 +123,29 @@ const S = {
     g.add(boxB(r * 1.15, r * 0.78, 0.2, FRAME, 0, 0.35, len / 2 - 0.4), boxB(r * 1.0, r * 0.7, 0.24, '#2B3340', 0, 0.35, len / 2 - 0.4, { noOutline: true }));
     for (let i = 0; i < 4; i++) g.add(boxB(r * 1.0, 0.06, 0.3, t.accent, 0, 0.6 + i * 0.6, len / 2 - 0.3, { noOutline: true }));
     const rk = rocket(t.accent); rk.position.set(w / 2 + 1.0, 0, len / 2 - 1.8); rk.scale.setScalar(0.95); g.add(rk);
+    const rGlow = mesh(G.cyl(0.55, 0.7, 0.25, 12), M('#FF8A2A', { emissive: '#FF5A2A', emissiveIntensity: 1.4 }), w / 2 + 1.0, 0.65, len / 2 - 1.8, { noOutline: true }); rGlow.userData.dynamic = true; rGlow.userData.blink = true; g.add(rGlow);
     g.add(cyl(0.05, 0.05, 4.5, C.dark, -w / 2 - 0.3, 0, 2.5, { seg: 5 }));
     const sock = mesh(G.cone(0.3, 1.4, 8), C.orange, -w / 2 + 0.3, 4.3, 2.5, { rz: Math.PI / 2, noOutline: true }); sock.userData.dynamic = true; sock.userData.sock = true; g.add(sock);
     return { g, w: w + 2, d: len, h: r + 0.4, roofY: r + 0.35, signY: r * 0.78 + 0.85, signW: r * 1.6 };
   },
   studio(t, fl) {
-    const g = new THREE.Group(), w = 9, d = 7.8, h = FH * (fl + 1);
-    g.add(boxB(w, h, d, '#3B4252', 0, 0, 0), boxB(w + 0.2, 0.4, d + 0.2, t.accent, 0, h, 0));
+    const g = new THREE.Group(), w = 9.2, d = 8.0, h = FH * (fl + 1);
+    g.add(boxB(w, h, d, '#3B4252', 0, 0, 0), boxB(w + 0.25, 0.42, d + 0.25, t.accent, 0, h, 0));
+    for (const [cx, cz] of [[-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]]) g.add(boxB(0.35, h + 0.3, 0.35, '#252B36', cx, 0, cz));
     for (let i = 0; i < Math.floor(h / 0.9); i++) g.add(boxB(w + 0.05, 0.08, d + 0.05, '#454D5F', 0, 0.45 + i * 0.9, 0, { noOutline: true }));
     const ws = windows(w, fl + 1, { door: true, cols: 3, frame: t.accent, sill: null }); ws.position.z = d / 2; g.add(ws);
-    const dr = door('#E2574C', { awning: null }); dr.position.z = d / 2; g.add(dr);
-    const air = mesh(G.box(2.6, 0.9, 0.3), M('#FF5A4E', { emissive: '#FF3B30', emissiveIntensity: 0.45 }), 0, h - 1.0, d / 2 + 0.2); g.add(air);
-    const airTex = canvasTex(256, 96, (ctx) => { ctx.fillStyle = '#FF4B40'; ctx.fillRect(0, 0, 256, 96); drawPixelText(ctx, 'ON AIR', 26, 24, 6.5, { color: '#FFFFFF', shadow: '#9E1F18' }); });
-    const airFace = new THREE.Mesh(G.plane(2.5, 0.84), new THREE.MeshBasicMaterial({ map: airTex })); airFace.position.set(0, h - 1.0, d / 2 + 0.36); airFace.userData.dynamic = true; g.add(airFace);
-    const ds = dish(1.2); ds.position.set(-w / 2 + 1.7, h + 0.4, -1.2); g.add(ds);
+    const dr = door('#E2574C', { awning: t.accent }); dr.position.z = d / 2; g.add(dr);
+    const air = mesh(G.box(2.8, 0.96, 0.32), M('#FF5A4E', { emissive: '#FF3B30', emissiveIntensity: 0.7 }), 0, h - 1.0, d / 2 + 0.2); g.add(air);
+    const airTex = canvasTex(256, 96, (ctx) => { ctx.fillStyle = '#FF3B30'; ctx.fillRect(0, 0, 256, 96); drawPixelText(ctx, 'ON AIR', 26, 24, 6.5, { color: '#FFFFFF', shadow: '#9E1F18' }); });
+    const airFace = new THREE.Mesh(G.plane(2.65, 0.88), new THREE.MeshBasicMaterial({ map: airTex })); airFace.position.set(0, h - 1.0, d / 2 + 0.37); airFace.userData.dynamic = true; g.add(airFace);
+    const ds = dish(1.2); ds.position.set(-w / 2 + 1.7, h + 0.4, -1.2); ds.userData.dynamic = true; ds.userData.spin = true; g.add(ds);
     g.add(boxB(0.12, 5, 0.12, C.metal, w / 2 - 1, h + 0.4, -2), boxB(1.4, 0.08, 0.08, C.metal, w / 2 - 1, h + 3.5, -2), boxB(1, 0.08, 0.08, C.metal, w / 2 - 1, h + 4.3, -2));
-    const blink = mesh(G.sph(0.2, 0), M('#FF5A4E', { emissive: '#FF3B30', emissiveIntensity: 1 }), w / 2 - 1, h + 5.5, -2, { noOutline: true }); blink.userData.dynamic = true; blink.userData.blink = true; g.add(blink);
-    // giant play button on the side
-    const pb = new THREE.Group(); pb.add(boxB(3.2, 2.2, 0.3, '#FF4B40', 0, 0, 0)); pb.add(mesh(G.cone(0.6, 1.1, 3), '#FFFFFF', 0, 1.1, 0.25, { rz: -Math.PI / 2, s: [1, 1, 0.3], noOutline: true }));
-    pb.position.set(w / 2 + 0.2, h * 0.45, 0); pb.rotation.y = Math.PI / 2; g.add(pb);
+    const blink = mesh(G.sph(0.24, 0), M('#FF5A4E', { emissive: '#FF3B30', emissiveIntensity: 1.3 }), w / 2 - 1, h + 5.5, -2, { noOutline: true }); blink.userData.dynamic = true; blink.userData.blink = true; g.add(blink);
+    // giant 3D camera + play button marquee on side + roof
+    const pb = new THREE.Group(); pb.add(boxB(3.4, 2.3, 0.32, '#FF3B30', 0, 0, 0)); pb.add(mesh(G.cone(0.66, 1.15, 3), '#FFFFFF', 0, 1.15, 0.25, { rz: -Math.PI / 2, s: [1, 1, 0.3], noOutline: true }));
+    pb.position.set(w / 2 + 0.22, h * 0.48, 0); pb.rotation.y = Math.PI / 2; g.add(pb);
+    const roofCam = new THREE.Group(); roofCam.add(boxB(1.4, 0.9, 1.0, '#1B202A', 0, 0.6, 0), cyl(0.32, 0.38, 0.8, '#2D3442', 0, 0.65, 0.75, { rx: Math.PI / 2, seg: 12 }), mesh(G.sph(0.14, 0), M('#FF3B30', { emissive: '#FF3B30', emissiveIntensity: 1.4 }), 0.45, 1.1, 0.3, { noOutline: true }));
+    roofCam.position.set(0, h + 0.45, 1.4); roofCam.userData.dynamic = true; roofCam.userData.spin = true; g.add(roofCam);
     return { g, w, d, h: h + 5.5, roofY: h, signY: FH + 0.4 };
   },
   gym(t, fl) {
@@ -154,8 +158,8 @@ const S = {
     for (let f = 1; f <= fl; f++) g.add(boxB(w + 0.2, 0.35, d + 0.2, f === fl ? t.accent : '#E3E7EA', 0, Math.min(h, 0.4 + f * FH), 0));
     for (let i = 0; i < 3; i++) { g.add(boxB(1.4, 0.35, 0.5, C.dark, -3 + i * 3, 0.4, d / 2 - 1.2)); g.add(boxB(0.12, 1.1, 0.12, C.dark, -3 + i * 3 + 0.5, 0.4, d / 2 - 1.2)); }
     const db = new THREE.Group(); db.add(cyl(0.18, 0.18, 4, '#C9CED3', 0, -2, 0, { seg: 10 })); for (const s of [-1, 1]) { db.add(cyl(1.0, 1.0, 0.5, C.dark, 0, s * 1.9 - 0.25, 0, { seg: 14 })); db.add(cyl(0.8, 0.8, 0.4, t.accent, 0, s * 1.45 - 0.2, 0, { seg: 14 })); }
-    db.rotation.z = Math.PI / 2; db.position.set(0, h + 1.5, 0); g.add(db, boxB(0.5, 0.6, 0.5, C.dark, -1, h + 0.3, 0), boxB(0.5, 0.6, 0.5, C.dark, 1, h + 0.3, 0));
-    const dr = door(t.accent); dr.position.z = d / 2; g.add(dr);
+    db.rotation.z = Math.PI / 2; db.position.set(0, h + 1.5, 0); db.userData.dynamic = true; db.userData.bob = true; g.add(db, boxB(0.5, 0.6, 0.5, C.dark, -1, h + 0.3, 0), boxB(0.5, 0.6, 0.5, C.dark, 1, h + 0.3, 0));
+    const dr = door(t.accent, { awning: t.accent }); dr.position.z = d / 2; g.add(dr);
     g.add(flag(t.accent, 5).translateX(w / 2 + 0.8).translateZ(d / 2 - 0.5), flag('#FFFFFF', 4.2).translateX(w / 2 + 0.8).translateZ(d / 2 - 2.2));
     return { g, w, d, h: h + 2.6, roofY: h, signY: Math.min(h, 0.4 + FH) - 0.5 };
   },
@@ -171,9 +175,10 @@ const S = {
     for (const x of [-w / 2 + 0.3, -1.8, 1.8, w / 2 - 0.3]) g.add(boxB(0.28, 2.8, 0.28, C.wood2, x, 0.6, d / 2 + 2.2));
     g.add(bunting(w, 3.3, [t.accent, C.gold, C.red, '#FFFFFF']).translateZ(d / 2 + 2.35));
     g.add(boxB(1.0, 2.5, 1.0, C.stone, w / 2 - 1.5, h, -1.2));
+    const coin = mesh(G.cyl(1.1, 1.1, 0.24, 18), M('#F2C06B', { emissive: '#E4B24A', emissiveIntensity: 0.45 }), 0, 0.6 + h + 3.4, 0, { rx: Math.PI / 2 }); coin.userData.dynamic = true; coin.userData.spin = true; g.add(coin);
     g.add(flag(t.accent, 6).translateX(-w / 2 - 0.6).translateZ(d / 2 + 2));
     g.add(bench(0).translateX(3).translateZ(d / 2 + 1.4).translateY(0.6));
-    return { g, w, d: d + 2.6, h: h + 4, roofY: 0.6 + h, signY: 3.75, signZ: d / 2 + 2.35, dz: 1.1 };
+    return { g, w, d: d + 2.6, h: h + 4.8, roofY: 0.6 + h, signY: 3.75, signZ: d / 2 + 2.35, dz: 1.1 };
   },
   clocktower(t, fl) {
     const g = new THREE.Group(), w = 8.6, d = 7.2, h = FH * fl + 0.3, th = h + 6.5, wall = '#F0E4CF';
@@ -238,8 +243,10 @@ const S = {
     for (const x of [-w / 2 - 0.4, w / 2 + 0.4]) g.add(boxB(0.12, 1, 0.12, C.wood2, x, 0.5, d / 2 + 0.9));
     g.add(boxB(w + 0.8, 0.08, 0.1, C.wood2, 0, 1.4, d / 2 + 0.9));
     g.add(cyl(0.14, 0.14, h * 0.45, '#5D6672', w / 4 + 0.6, 0.5 + h * 0.5, -1.5, { seg: 6 }));
+    // glowing floating web orb above apex
+    const wpOrb = mesh(G.torus(0.75, 0.16, 8, 20), M(t.accent, { emissive: t.accent, emissiveIntensity: 0.65 }), 0, h + 1.4, 0); wpOrb.userData.dynamic = true; wpOrb.userData.spin = true; g.add(wpOrb);
     g.add(bike(0.3).translateX(-w / 2 - 0.2).translateZ(d / 2 + 0.4));
-    return { g, w: w + 1.6, d: d + 1, h: h + 1, signY: 0.5 + h * 0.48, signW: 4.2, signZ: (d - 1) / 2 + 0.22, dz: 0.5 };
+    return { g, w: w + 1.6, d: d + 1, h: h + 2.4, signY: 0.5 + h * 0.48, signW: 4.2, signZ: (d - 1) / 2 + 0.22, dz: 0.5 };
   },
   library(t, fl) {
     const g = new THREE.Group(), w = 10, d = 7.8, h = FH * fl + 1, wall = '#EFE8DA';
@@ -249,7 +256,8 @@ const S = {
     g.add(boxB(w + 0.4, 0.5, 2.6, wall, 0, 0.8 + h - 0.1, d / 2 + 0.6));
     g.add(mesh(G.roof(w + 0.6, 1.8, 2.8), '#DDD2BC', 0, 0.8 + h + 0.4, d / 2 + 0.6, { ry: 0 }));
     g.add(mesh(G.roof(w + 0.2, 1.6, d), '#C9BBA0', 0, 0.8 + h, -0.4));
-    g.add(cyl(2.0, 2.0, 1, wall, 0, 0.8 + h + 1.4, -0.8, { seg: 16 }), mesh(G.sph(2.0, 2), t.accent, 0, 0.8 + h + 2.4, -0.8, { s: [1, 0.85, 1] }), mesh(G.sph(0.22, 0), C.gold, 0, 0.8 + h + 4.2, -0.8));
+    g.add(cyl(2.0, 2.0, 1, wall, 0, 0.8 + h + 1.4, -0.8, { seg: 16 }), mesh(G.sph(2.0, 2), t.accent, 0, 0.8 + h + 2.4, -0.8, { s: [1, 0.85, 1] }));
+    const finials = mesh(G.sph(0.32, 0), M(C.gold, { emissive: '#E4B24A', emissiveIntensity: 0.75 }), 0, 0.8 + h + 4.35, -0.8); finials.userData.dynamic = true; finials.userData.bob = true; g.add(finials);
     const ws = windows(w, fl, { door: true, cols: 4, y0: 0.8, wh: 1.8, frame: '#6B5A45' }); ws.position.z = d / 2; g.add(ws);
     const dr = door('#6B4A2E', { h: 2.6 }); dr.position.set(0, 0.8, d / 2); g.add(dr);
     const books = new THREE.Group(); ['#E2574C', '#3D7FD9', C.gold, '#4C9A4A', '#B07BE0'].forEach((c, i) => books.add(boxB(1.6 - i * 0.1, 0.35, 1.1, c, (i % 2) * 0.12, i * 0.35, 0, { ry: i * 0.18 })));
@@ -260,16 +268,17 @@ const S = {
     const g = new THREE.Group(), w = 9.4, d = 7.6, h = FH * fl + 1.2;
     g.add(boxB(w, h, d, '#FAFAF7', 0, 0, 0), boxB(w + 0.2, 0.25, d + 0.2, INK, 0, h, 0));
     for (let i = 0; i < 4; i++) g.add(mesh(G.roof(d - 1, 1.2, 1.8), i % 2 ? t.accent : '#EDEAF5', -w / 2 + 1.3 + i * 2.25, h + 0.25, 0, { ry: Math.PI / 2 }));
-    // tilted giant frame with a painted canvas
+    // tilted giant frame with a painted canvas + glowing rooftop AI cube
+    const cube = mesh(G.box(1.6, 1.6, 1.6), M(t.accent, { emissive: t.accent, emissiveIntensity: 0.45 }), -2.4, h + 2.2, 0, { rx: 0.5, rz: 0.6 });
+    cube.userData.dynamic = true; cube.userData.spin = true; g.add(cube);
     const art = canvasTex(256, 192, (ctx) => { ctx.fillStyle = '#FFFDF6'; ctx.fillRect(0, 0, 256, 192); const r = rng(hash(t.accent)); for (let i = 0; i < 9; i++) { ctx.fillStyle = [t.accent, t.screen || '#72C6BD', '#F2C06B', '#E2574C', '#1F2630'][i % 5]; ctx.beginPath(); ctx.arc(r() * 256, r() * 192, 18 + r() * 46, 0, 7); ctx.fill(); } });
     const fr = new THREE.Group(); fr.add(boxB(5.2, 3.9, 0.35, '#D9A441', 0, 0, 0)); const cv = new THREE.Mesh(G.plane(4.6, 3.3), new THREE.MeshBasicMaterial({ map: art })); cv.position.set(0, 1.95, 0.19); cv.userData.dynamic = true; fr.add(cv);
     fr.position.set(1.2, h * 0.42, d / 2 + 0.35); fr.rotation.z = -0.06; g.add(fr);
     const dr = door(INK); dr.position.set(-3, 0, d / 2); g.add(dr);
     for (let i = 0; i < 5; i++) g.add(mesh(G.sph(0.45 + i * 0.05, 1), [t.accent, '#F2C06B', '#E2574C', '#72C6BD', '#3D7FD9'][i], -w / 2 - 0.3, 0.35 + i * 0.05, d / 2 - 0.8 - i * 1.4, { s: [1, 0.35, 1], noOutline: true }));
-    // easel
     const ea = new THREE.Group(); ea.add(boxB(0.1, 2.4, 0.1, C.wood, -0.5, 0, 0, { rz: 0.15 }), boxB(0.1, 2.4, 0.1, C.wood, 0.5, 0, 0, { rz: -0.15 }), boxB(0.1, 2.3, 0.1, C.wood, 0, 0, -0.5, { rx: -0.3 }), boxB(1.3, 1, 0.08, '#FFFDF6', 0, 1.2, 0.08));
     ea.position.set(w / 2 + 0.8, 0, d / 2 + 0.2); ea.rotation.y = -0.5; g.add(ea);
-    return { g, w, d, h: h + 1.4, roofY: h, signY: h - 0.2, signX: 0, signW: 6.4 };
+    return { g, w, d, h: h + 3.2, roofY: h, signY: h - 0.2, signX: 0, signW: 6.4 };
   },
   kiosk(t, fl) {
     const g = new THREE.Group(), w = 6.4, d = 5, h = FH * fl;
